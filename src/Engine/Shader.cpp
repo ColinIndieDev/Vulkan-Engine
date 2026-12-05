@@ -1,0 +1,107 @@
+#include "Shader.hpp"
+
+#include <cstdio>
+#include <cstring>
+
+#include "VulkanEngine.hpp"
+
+#include <volk.h>
+#include <shaderc/shaderc.h>
+
+const char *ReadFile(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) {
+        return NULL;
+    }
+
+    fseek(f, 0, SEEK_END);
+    uint32_t size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    char *buffer = new char[size + 1];
+    if (!buffer) {
+        fclose(f);
+        return NULL;
+    }
+
+    uint32_t read = fread(buffer, 1, size, f);
+    fclose(f);
+
+    if (read != size) {
+        delete[] buffer;
+        return NULL;
+    }
+
+    buffer[size] = '\0';
+    return buffer;
+}
+
+ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits stage, shaderc_shader_kind kind, VkPushConstantRange *pushConstantRange) {
+    const char *src = ReadFile(path.c_str());
+    if (!src) {
+        VULKAN_ERROR("Cannot find shader source file \'%s\'", path.c_str());
+    }
+
+	shaderc_compiler_t compiler = shaderc_compiler_initialize();
+	shaderc_compile_options_t options = shaderc_compile_options_initialize();
+    shaderc_compile_options_set_target_env(options, shaderc_target_env_vulkan, shaderc_env_version_vulkan_1_4);
+    shaderc_compile_options_set_target_spirv(options, shaderc_spirv_version_1_6);
+    shaderc_compile_options_set_optimization_level(options, shaderc_optimization_level_performance);
+
+    shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler, src, strlen(src), kind, path.c_str(), "main", options);
+
+	if (shaderc_result_get_compilation_status(result) != shaderc_compilation_status_success) {
+		VULKAN_ERROR("Shader compilation error: %s", shaderc_result_get_error_message(result));
+		return;
+	}
+
+    size_t byteLength = shaderc_result_get_length(result);
+    const uint32_t *spv = (const uint32_t *)shaderc_result_get_bytes(result);
+
+    VkShaderCreateInfoEXT shaderCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_SHADER_CREATE_INFO_EXT,
+        .stage = stage,
+        .nextStage = stage == VK_SHADER_STAGE_VERTEX_BIT ? VK_SHADER_STAGE_FRAGMENT_BIT : (VkShaderStageFlagBits)0,
+        .codeType = VK_SHADER_CODE_TYPE_SPIRV_EXT,
+        .codeSize = byteLength,
+        .pCode = spv,
+        .pName = "main",
+        .pushConstantRangeCount = 1,
+        .pPushConstantRanges = pushConstantRange
+    };
+    VULKAN_CREATE_ERROR(vkCreateShadersEXT(VulkanCore::Device, 1, &shaderCreateInfo, NULL, &shader), "Cannot create shader module");
+
+    shaderc_result_release(result);
+    shaderc_compile_options_release(options);
+    shaderc_compiler_release(compiler);
+    delete[] src;
+}
+
+Shader_t::Shader_t(const std::string &vertexPath, const std::string &fragmentPath, size_t pushConstantSize) {
+    pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+    pushConstantRange.offset = 0;
+    pushConstantRange.size = pushConstantSize;
+
+    vertexShader = ShaderModule_t(vertexPath, VK_SHADER_STAGE_VERTEX_BIT, shaderc_vertex_shader, &pushConstantRange);
+    fragmentShader = ShaderModule_t(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, &pushConstantRange);
+}
+
+Shader_t::~Shader_t() {
+    vkDestroyShaderEXT(VulkanCore::Device, vertexShader.shader, NULL);
+    vkDestroyShaderEXT(VulkanCore::Device, fragmentShader.shader, NULL);
+    vertexShader.shader = NULL;
+    fragmentShader.shader = NULL;
+}
+
+void Shader_t::Bind() {
+    VkShaderStageFlagBits stages[2] = { 
+        VK_SHADER_STAGE_VERTEX_BIT, 
+        VK_SHADER_STAGE_FRAGMENT_BIT 
+    };
+    VkShaderEXT shaders[2] = { 
+        vertexShader.shader, 
+        fragmentShader.shader
+    };
+
+    vkCmdBindShadersEXT(VulkanCore::CurrentFrame->buffer, 2, stages, shaders);
+}
