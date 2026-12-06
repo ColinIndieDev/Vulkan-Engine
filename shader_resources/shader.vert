@@ -3,7 +3,7 @@
 #extension GL_EXT_buffer_reference : require
 #extension GL_EXT_scalar_block_layout : require
 
-layout (location = 0) out flat int instance;
+layout (location = 0) out vec2 texCoords;
 
 struct Vertex {
     vec3 pos;
@@ -32,5 +32,5 @@ layout (push_constant) uniform PushConstants {
 void main() {
     Vertex v = pushConstants.vertexBuffer.vertices[gl_VertexIndex];
     gl_Position = pushConstants.projection * pushConstants.view * pushConstants.instanceBuffer.instances[gl_InstanceIndex].transform * vec4(v.pos, 1.0);
-    instance = gl_InstanceIndex;
+    texCoords = v.texCoords;
 }

@@ -1,0 +1,22 @@
+#pragma once
+
+#include <string>
+
+#include <volk.h>
+#include <vulkan/vulkan_core.h>
+#include <vk_mem_alloc.h>
+
+struct Texture_t {
+    VkImage image = VK_NULL_HANDLE;
+    VmaAllocation allocation = VK_NULL_HANDLE;
+    VkImageView imageView = VK_NULL_HANDLE;
+    VkSampler sampler = VK_NULL_HANDLE;
+
+    uint32_t width = 0, height = 0, mipLevels = 1, arrayLayers = 1;
+    VkFormat format = VK_FORMAT_R8G8B8A8_SRGB;
+
+    Texture_t() = default;
+    Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode);
+    void Destroy();
+    void UpdateDescriptor(VkDescriptorSet descriptorSet);
+};

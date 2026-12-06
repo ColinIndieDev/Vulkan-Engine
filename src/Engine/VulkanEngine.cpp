@@ -351,8 +351,8 @@ namespace VulkanCore {
         }
     }
 
-    void CreatePipelineLayout(uint32_t shaderPushConstantsSize) {
-        if (shaderPushConstantsSize == 0) {
+    void CreatePipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
+        if (shaderPushConstantsSize == 0 || descriptorSetLayouts.size() == 0) {
             return;
         }
         VkPushConstantRange pushConstantRange = {
@@ -362,15 +362,29 @@ namespace VulkanCore {
         };
         VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo = {
             .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
-            .setLayoutCount = 0,
+            .setLayoutCount = (uint32_t)descriptorSetLayouts.size(),
+            .pSetLayouts = descriptorSetLayouts.data(),
             .pushConstantRangeCount = 1,
             .pPushConstantRanges = &pushConstantRange
         };
 
+        fprintf(stderr,
+    "Creating pipeline layout: setLayoutCount=%u, layout=%p\n",
+    (uint32_t)descriptorSetLayouts.size(),
+    descriptorSetLayouts.empty()
+        ? nullptr
+        : (void*)descriptorSetLayouts[0]
+);
         VULKAN_CREATE_ERROR(vkCreatePipelineLayout(Device, &pipelineLayoutCreateInfo, NULL, &PipelineLayout), "Cannot create pipeline layout");
     }
 
     void CreateSyncResources() {
+        VkFenceCreateInfo fenceCreateInfo = {
+            .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+            .flags = 0
+        };
+        VULKAN_CREATE_ERROR(vkCreateFence(Device, &fenceCreateInfo, VK_NULL_HANDLE, &FinishedFence), "Cannot create fence");
+
         VkSemaphoreTypeCreateInfo semaphoreTypeCreateInfo = {
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO,
             .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE,
@@ -406,7 +420,7 @@ namespace VulkanCore {
                 .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
                 .queueFamilyIndex = GraphicsQueueFamilyIndex
             };
-            VULKAN_CREATE_ERROR(vkCreateCommandPool(Device, &poolInfo, NULL, &Frames[i].pool), "Unable to create command buffer pool!\n");
+            VULKAN_CREATE_ERROR(vkCreateCommandPool(Device, &poolInfo, NULL, &Frames[i].pool), "Cannot create command buffer pool");
 
             VkCommandBufferAllocateInfo commandAllocateInfo = {
                 .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
@@ -414,13 +428,13 @@ namespace VulkanCore {
                 .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
                 .commandBufferCount = 1,
             };
-            VULKAN_CREATE_ERROR(vkAllocateCommandBuffers(Device, &commandAllocateInfo, &Frames[i].buffer), "Unable to allocate command buffer");
+            VULKAN_CREATE_ERROR(vkAllocateCommandBuffers(Device, &commandAllocateInfo, &Frames[i].buffer), "Cannot allocate command buffer");
         }
     }
 }
 
 namespace VulkanEngine {
-    void Init(uint32_t vkVersion, uint32_t shaderPushConstantsSize) {
+    void Init(uint32_t vkVersion) {
         VulkanCore::CreateInstance(vkVersion);
         VulkanCore::CreateSurface(Window::WindowPtr);
         VulkanCore::FindPhysicalDevice();
@@ -428,7 +442,10 @@ namespace VulkanEngine {
         VulkanCore::CreateDevice();
         VulkanCore::InitVMA(vkVersion);
         VulkanCore::CreateSwapchain(Window::ScreenWidth, Window::ScreenHeight, Window::Vsync);
-        VulkanCore::CreatePipelineLayout(shaderPushConstantsSize);
+    }
+
+    void Init2(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
+        VulkanCore::CreatePipelineLayout(shaderPushConstantsSize, descriptorSetLayouts);
         VulkanCore::CreateSyncResources();
         VulkanCore::CreateCommandBuffers();
     }
@@ -566,7 +583,7 @@ namespace VulkanEngine {
         VulkanCore::InstanceBufferAdresses[bufferIndex] = vkGetBufferDeviceAddress(VulkanCore::Device, &addressInfo);
     }
 
-    void Update(glm::vec4 clearColor) {
+    void Begin(glm::vec4 clearColor) {
         // Update swapchain if resize
         if (RequireSwapchainRecreate) {
             vkDeviceWaitIdle(VulkanCore::Device);
@@ -725,18 +742,18 @@ namespace VulkanEngine {
         vkCmdSetScissorWithCountEXT(VulkanCore::CurrentFrame->buffer, 1, &scissor);
 
         // Input Assembly & Rasterizer
-        vkCmdSetPrimitiveTopology(VulkanCore::CurrentFrame->buffer, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
-        vkCmdSetPrimitiveRestartEnable(VulkanCore::CurrentFrame->buffer, VK_FALSE);
-        vkCmdSetCullMode(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_NONE);
-        vkCmdSetFrontFace(VulkanCore::CurrentFrame->buffer, VK_FRONT_FACE_CLOCKWISE);
-        vkCmdSetRasterizerDiscardEnable(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetPrimitiveTopologyEXT(VulkanCore::CurrentFrame->buffer, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+        vkCmdSetPrimitiveRestartEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_BACK_BIT);
+        vkCmdSetFrontFaceEXT(VulkanCore::CurrentFrame->buffer, VK_FRONT_FACE_COUNTER_CLOCKWISE);
+        vkCmdSetRasterizerDiscardEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
 
         // Depth & Stencil
-        vkCmdSetDepthTestEnable(VulkanCore::CurrentFrame->buffer, VK_TRUE);
-        vkCmdSetDepthWriteEnable(VulkanCore::CurrentFrame->buffer, VK_TRUE);
-        vkCmdSetDepthCompareOp(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS);
-        vkCmdSetStencilTestEnable(VulkanCore::CurrentFrame->buffer, VK_FALSE);
-        vkCmdSetDepthBiasEnable(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS);
+        vkCmdSetStencilTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetDepthBiasEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
 
         // Polygon Mode & MSAA
         vkCmdSetPolygonModeEXT(VulkanCore::CurrentFrame->buffer, VK_POLYGON_MODE_FILL);
@@ -783,7 +800,7 @@ namespace VulkanEngine {
         vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 1, &bindingDescription, formats.size(), attributeDescriptions);
     }
     
-    void EndFrame() {
+    void End() {
         vkCmdEndRendering(VulkanCore::CurrentFrame->buffer);
 
         // Make image ready to draw
@@ -846,7 +863,12 @@ namespace VulkanEngine {
             .signalSemaphoreInfoCount = 2,
             .pSignalSemaphoreInfos = semaphoreSignals
         };
-        VULKAN_CREATE_ERROR(vkQueueSubmit2(VulkanCore::GraphicsQueue, 1, &submitInfo, VK_NULL_HANDLE), "Cannot submit to command buffer");
+        VULKAN_CREATE_ERROR(vkQueueSubmit2(VulkanCore::GraphicsQueue, 1, &submitInfo, VulkanCore::FinishedFence), "Cannot submit to command buffer");
+
+        if (Cleanup) {
+            vkWaitForFences(VulkanCore::Device, 1, &VulkanCore::FinishedFence, VK_TRUE, UINT64_MAX);
+            vkDestroyFence(VulkanCore::Device, VulkanCore::FinishedFence, VK_NULL_HANDLE);
+        }
 
         // Draw to screen
         VkPresentInfoKHR present_info = {

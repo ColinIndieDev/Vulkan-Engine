@@ -12,7 +12,7 @@
 
 # =============================================================================
 # Project: Game
-# Configurations: Debug
+# Configurations: Release
 # =============================================================================
 
 #############################################
@@ -24,7 +24,7 @@ ninja_required_version = 1.5
 #############################################
 # Set configuration variable for custom commands.
 
-CONFIGURATION = Debug
+CONFIGURATION = Release
 # =============================================================================
 # Include auxiliary files.
 
@@ -49,52 +49,62 @@ cmake_ninja_workdir = /home/colin/Projects/Vulkan-Engine/build/
 
 build cmake_object_order_depends_target_Game: phony || cmake_object_order_depends_target_volk
 
-build CMakeFiles/Game.dir/src/main.cpp.o: CXX_COMPILER__Game_unscanned_Debug /home/colin/Projects/Vulkan-Engine/src/main.cpp || cmake_object_order_depends_target_Game
-  CONFIG = Debug
+build CMakeFiles/Game.dir/src/main.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/main.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
   DEFINES = -DVK_NO_PROTOTYPES
   DEP_FILE = CMakeFiles/Game.dir/src/main.cpp.o.d
-  FLAGS = -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
-  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
   OBJECT_DIR = CMakeFiles/Game.dir
   OBJECT_FILE_DIR = CMakeFiles/Game.dir/src
   TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
 
-build CMakeFiles/Game.dir/src/Engine/Shader.cpp.o: CXX_COMPILER__Game_unscanned_Debug /home/colin/Projects/Vulkan-Engine/src/Engine/Shader.cpp || cmake_object_order_depends_target_Game
-  CONFIG = Debug
+build CMakeFiles/Game.dir/src/Engine/Shader.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/Engine/Shader.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
   DEFINES = -DVK_NO_PROTOTYPES
   DEP_FILE = CMakeFiles/Game.dir/src/Engine/Shader.cpp.o.d
-  FLAGS = -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
-  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
   OBJECT_DIR = CMakeFiles/Game.dir
   OBJECT_FILE_DIR = CMakeFiles/Game.dir/src/Engine
   TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
 
-build CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o: CXX_COMPILER__Game_unscanned_Debug /home/colin/Projects/Vulkan-Engine/src/Engine/VulkanEngine.cpp || cmake_object_order_depends_target_Game
-  CONFIG = Debug
+build CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/Engine/VulkanEngine.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
   DEFINES = -DVK_NO_PROTOTYPES
   DEP_FILE = CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o.d
-  FLAGS = -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
-  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
   OBJECT_DIR = CMakeFiles/Game.dir
   OBJECT_FILE_DIR = CMakeFiles/Game.dir/src/Engine
   TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
 
-build CMakeFiles/Game.dir/src/Engine/Window.cpp.o: CXX_COMPILER__Game_unscanned_Debug /home/colin/Projects/Vulkan-Engine/src/Engine/Window.cpp || cmake_object_order_depends_target_Game
-  CONFIG = Debug
+build CMakeFiles/Game.dir/src/Engine/Window.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/Engine/Window.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
   DEFINES = -DVK_NO_PROTOTYPES
   DEP_FILE = CMakeFiles/Game.dir/src/Engine/Window.cpp.o.d
-  FLAGS = -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
-  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
   OBJECT_DIR = CMakeFiles/Game.dir
   OBJECT_FILE_DIR = CMakeFiles/Game.dir/src/Engine
   TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
 
-build CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o: CXX_COMPILER__Game_unscanned_Debug /home/colin/Projects/Vulkan-Engine/src/Engine/Camera3D.cpp || cmake_object_order_depends_target_Game
-  CONFIG = Debug
+build CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/Engine/Camera3D.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
   DEFINES = -DVK_NO_PROTOTYPES
   DEP_FILE = CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o.d
-  FLAGS = -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
-  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
+  OBJECT_DIR = CMakeFiles/Game.dir
+  OBJECT_FILE_DIR = CMakeFiles/Game.dir/src/Engine
+  TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
+
+build CMakeFiles/Game.dir/src/Engine/Texture.cpp.o: CXX_COMPILER__Game_unscanned_Release /home/colin/Projects/Vulkan-Engine/src/Engine/Texture.cpp || cmake_object_order_depends_target_Game
+  CONFIG = Release
+  DEFINES = -DVK_NO_PROTOTYPES
+  DEP_FILE = CMakeFiles/Game.dir/src/Engine/Texture.cpp.o.d
+  FLAGS = -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG
+  INCLUDES = -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include
   OBJECT_DIR = CMakeFiles/Game.dir
   OBJECT_FILE_DIR = CMakeFiles/Game.dir/src/Engine
   TARGET_SUPPORT_DIR = CMakeFiles/Game.dir
@@ -107,11 +117,11 @@ build CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o: CXX_COMPILER__Game_unscanne
 #############################################
 # Link the executable Game
 
-build Game: CXX_EXECUTABLE_LINKER__Game_Debug CMakeFiles/Game.dir/src/main.cpp.o CMakeFiles/Game.dir/src/Engine/Shader.cpp.o CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o CMakeFiles/Game.dir/src/Engine/Window.cpp.o CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o | /usr/lib64/libvulkan.so /usr/lib64/libglfw.so.3.4 _deps/volk-build/libvolk.a || _deps/volk-build/libvolk.a
-  CONFIG = Debug
+build Game: CXX_EXECUTABLE_LINKER__Game_Release CMakeFiles/Game.dir/src/main.cpp.o CMakeFiles/Game.dir/src/Engine/Shader.cpp.o CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o CMakeFiles/Game.dir/src/Engine/Window.cpp.o CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o CMakeFiles/Game.dir/src/Engine/Texture.cpp.o | /usr/lib64/libvulkan.so /usr/lib64/libglfw.so.3.4 _deps/volk-build/libvolk.a || _deps/volk-build/libvolk.a
+  CONFIG = Release
   DEP_FILE = CMakeFiles/Game.dir/link.d
-  FLAGS = -g
-  LINK_FLAGS = -fsanitize=address,undefined -Wl,--dependency-file=CMakeFiles/Game.dir/link.d
+  FLAGS = -O3 -DNDEBUG
+  LINK_FLAGS = -Wl,--dependency-file=CMakeFiles/Game.dir/link.d
   LINK_LIBRARIES = /usr/lib64/libvulkan.so  /usr/lib64/libglfw.so.3.4  -lshaderc_shared  _deps/volk-build/libvolk.a  -ldl
   OBJECT_DIR = CMakeFiles/Game.dir
   POST_BUILD = :
@@ -158,10 +168,10 @@ build rebuild_cache: phony CMakeFiles/rebuild_cache.util
 
 build cmake_object_order_depends_target_volk: phony || .
 
-build _deps/volk-build/CMakeFiles/volk.dir/volk.c.o: C_COMPILER__volk_unscanned_Debug /home/colin/Projects/Vulkan-Engine/build/_deps/volk-src/volk.c || cmake_object_order_depends_target_volk
-  CONFIG = Debug
+build _deps/volk-build/CMakeFiles/volk.dir/volk.c.o: C_COMPILER__volk_unscanned_Release /home/colin/Projects/Vulkan-Engine/build/_deps/volk-src/volk.c || cmake_object_order_depends_target_volk
+  CONFIG = Release
   DEP_FILE = _deps/volk-build/CMakeFiles/volk.dir/volk.c.o.d
-  FLAGS = -g -std=gnu99 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined
+  FLAGS = -O3 -DNDEBUG -std=gnu99 -g -O3 -DNDEBUG
   INCLUDES = -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src
   OBJECT_DIR = _deps/volk-build/CMakeFiles/volk.dir
   OBJECT_FILE_DIR = _deps/volk-build/CMakeFiles/volk.dir
@@ -175,9 +185,9 @@ build _deps/volk-build/CMakeFiles/volk.dir/volk.c.o: C_COMPILER__volk_unscanned_
 #############################################
 # Link the static library _deps/volk-build/libvolk.a
 
-build _deps/volk-build/libvolk.a: C_STATIC_LIBRARY_LINKER__volk_Debug _deps/volk-build/CMakeFiles/volk.dir/volk.c.o
-  CONFIG = Debug
-  LANGUAGE_COMPILE_FLAGS = -g
+build _deps/volk-build/libvolk.a: C_STATIC_LIBRARY_LINKER__volk_Release _deps/volk-build/CMakeFiles/volk.dir/volk.c.o
+  CONFIG = Release
+  LANGUAGE_COMPILE_FLAGS = -O3 -DNDEBUG
   OBJECT_DIR = _deps/volk-build/CMakeFiles/volk.dir
   POST_BUILD = :
   PRE_LINK = :

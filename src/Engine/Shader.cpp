@@ -7,6 +7,7 @@
 
 #include <volk.h>
 #include <shaderc/shaderc.h>
+#include <vulkan/vulkan_core.h>
 
 const char *ReadFile(const char *path) {
     FILE *f = fopen(path, "rb");
@@ -36,7 +37,8 @@ const char *ReadFile(const char *path) {
     return buffer;
 }
 
-ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits stage, shaderc_shader_kind kind, VkPushConstantRange *pushConstantRange) {
+ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits stage, shaderc_shader_kind kind, VkPushConstantRange *pushConstantRange, 
+                               const std::vector<VkDescriptorSetLayout> &descriptorLayouts) {
     const char *src = ReadFile(path.c_str());
     if (!src) {
         VULKAN_ERROR("Cannot find shader source file \'%s\'", path.c_str());
@@ -66,8 +68,10 @@ ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits st
         .codeSize = byteLength,
         .pCode = spv,
         .pName = "main",
+        .setLayoutCount = (uint32_t)descriptorLayouts.size(),
+        .pSetLayouts = descriptorLayouts.data(),
         .pushConstantRangeCount = 1,
-        .pPushConstantRanges = pushConstantRange
+        .pPushConstantRanges = pushConstantRange,
     };
     VULKAN_CREATE_ERROR(vkCreateShadersEXT(VulkanCore::Device, 1, &shaderCreateInfo, NULL, &shader), "Cannot create shader module");
 
@@ -77,16 +81,16 @@ ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits st
     delete[] src;
 }
 
-Shader_t::Shader_t(const std::string &vertexPath, const std::string &fragmentPath, size_t pushConstantSize) {
+Shader_t::Shader_t(const std::string &vertexPath, const std::string &fragmentPath, size_t pushConstantSize, const std::vector<VkDescriptorSetLayout> &descriptorLayouts) {
     pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
     pushConstantRange.offset = 0;
     pushConstantRange.size = pushConstantSize;
 
-    vertexShader = ShaderModule_t(vertexPath, VK_SHADER_STAGE_VERTEX_BIT, shaderc_vertex_shader, &pushConstantRange);
-    fragmentShader = ShaderModule_t(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, &pushConstantRange);
+    vertexShader = ShaderModule_t(vertexPath, VK_SHADER_STAGE_VERTEX_BIT, shaderc_vertex_shader, &pushConstantRange, descriptorLayouts);
+    fragmentShader = ShaderModule_t(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, &pushConstantRange, descriptorLayouts);
 }
 
-Shader_t::~Shader_t() {
+void Shader_t::Destroy() {
     vkDestroyShaderEXT(VulkanCore::Device, vertexShader.shader, NULL);
     vkDestroyShaderEXT(VulkanCore::Device, fragmentShader.shader, NULL);
     vertexShader.shader = NULL;
@@ -104,4 +108,12 @@ void Shader_t::Bind() {
     };
 
     vkCmdBindShadersEXT(VulkanCore::CurrentFrame->buffer, 2, stages, shaders);
+}
+
+void Shader_t::Unbind() {
+    VkShaderStageFlagBits stages[2] = { 
+        VK_SHADER_STAGE_VERTEX_BIT, 
+        VK_SHADER_STAGE_FRAGMENT_BIT 
+    };
+    vkCmdBindShadersEXT(VulkanCore::CurrentFrame->buffer, 2, stages, VK_NULL_HANDLE);
 }

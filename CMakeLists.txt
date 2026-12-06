@@ -35,6 +35,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(volk vma)
 
+# STB
+FetchContent_Declare(
+    stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG master
+)
+FetchContent_MakeAvailable(stb)
+
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
@@ -42,6 +50,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     src/Engine/VulkanEngine.cpp
     src/Engine/Window.cpp
     src/Engine/Camera3D.cpp
+    src/Engine/Texture.cpp
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/Engine)
@@ -56,4 +65,5 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(SHADERC REQUIRED shaderc)
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${SHADERC_INCLUDE_DIRS})
+target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${stb_SOURCE_DIR})
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Threads::Threads Vulkan::Vulkan glfw ${SHADERC_LIBRARIES} volk VulkanMemoryAllocator)

@@ -1,3 +1,4 @@
+#include "Texture.hpp"
 #include <ctime>
 
 #include <volk.h>
@@ -109,7 +110,7 @@ void cursorPosCallback(GLFWwindow *window, double xPosIn, double yPosIn) {
     camera.front.z = sinf(glm::radians(camera.yaw)) * cosf(glm::radians(camera.pitch));
 }
 
-#define INSTANCES 1000
+#define INSTANCES 10000
 
 int main(void) {
     srand(time(NULL));
@@ -117,9 +118,61 @@ int main(void) {
     Window::FramebufferSizeCallback = framebufferSizeCallback;
     Window::CursorPosCallback = cursorPosCallback;
     Window::Init(800, 600, "Hello Vulkan", false);
-    VulkanEngine::Init(VK_API_VERSION_1_4, sizeof(ShaderPushConstant_t));
 
-    Shader_t shader("shader_resources/shader.vert", "shader_resources/shader.frag", sizeof(ShaderPushConstant_t));
+    VulkanEngine::Init(VK_API_VERSION_1_4);
+
+    // Create descriptor layouts
+    std::vector<VkDescriptorSetLayout> textureSetLayout(1);
+    VkDescriptorSetLayoutBinding textureBinding = {
+        .binding = 0,
+        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount = 1,
+        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
+        .pImmutableSamplers = VK_NULL_HANDLE
+    };
+    VkDescriptorSetLayoutCreateInfo layoutInfo = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+        .bindingCount = 1,
+        .pBindings = &textureBinding
+    };
+    VULKAN_CREATE_ERROR(vkCreateDescriptorSetLayout(VulkanCore::Device, &layoutInfo, VK_NULL_HANDLE, &textureSetLayout[0]), "Cannot create descriptor set layout");
+
+    std::vector<VkDescriptorSetLayout> frameLayouts(MAX_FRAMES_IN_FLIGHT);
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        frameLayouts[i] = textureSetLayout[0];
+    }
+
+    VulkanEngine::Init2(sizeof(ShaderPushConstant_t), textureSetLayout);
+
+    // Create descriptor pool
+    VkDescriptorPoolSize poolSize = {
+        .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .descriptorCount = 100
+    };
+    VkDescriptorPoolCreateInfo poolCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .maxSets = 100,
+        .poolSizeCount = 1,
+        .pPoolSizes = &poolSize
+    };
+    VkDescriptorPool texturePool;
+    VULKAN_CREATE_ERROR(vkCreateDescriptorPool(VulkanCore::Device, &poolCreateInfo, VK_NULL_HANDLE, &texturePool), "Cannot create descriptor pool");
+
+    // Allocate descriptor set
+    VkDescriptorSetAllocateInfo setAllocateInfo = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .descriptorPool = texturePool,
+        .descriptorSetCount = MAX_FRAMES_IN_FLIGHT,
+        .pSetLayouts = frameLayouts.data()
+    };
+    VkDescriptorSet textureSets[MAX_FRAMES_IN_FLIGHT];
+    VULKAN_CREATE_ERROR(vkAllocateDescriptorSets(VulkanCore::Device, &setAllocateInfo, textureSets), "Cannot create descriptor set");
+
+    Shader_t shader = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", sizeof(ShaderPushConstant_t), textureSetLayout);
+
+    Texture_t texture("assets/image2.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    texture.UpdateDescriptor(textureSets[0]);
+    texture.UpdateDescriptor(textureSets[1]);
 
     VulkanEngine::CreateVertexBuffers(1);
     VulkanEngine::CreateInstanceBuffers(1);
@@ -135,6 +188,7 @@ int main(void) {
         Window::Update();
 
         if (Window::GetKeyPressed(GLFW_KEY_ESCAPE)) {
+            VulkanEngine::Cleanup = true;
             Window::Close();
         }
 
@@ -168,40 +222,25 @@ int main(void) {
             instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(1, 0, 0));
             instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50 * 2), glm::vec3(0, 1, 0));
             instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50 * 4), glm::vec3(0, 0, 1));
-            // instance.transform = glm::translate(instance.transform, instancePositions[i]);
+            instance.transform = glm::scale(instance.transform, glm::vec3(2.0f));
         }
-        /*
-        int index = 0;
 
-        for (int x = 0; x < 10; ++x) {
-            for (int z = 0; z < 10; ++z) {
-                Instance_t& instance = instances[index++];
-
-                instance.transform = glm::mat4(1.0f);
-
-                instance.transform = glm::translate(
-                    instance.transform,
-                    glm::vec3(x * 2.0f, 0.0f, z * 2.0f)
-                );
-
-                instance.transform = glm::rotate(
-                    instance.transform,
-                    glm::radians((float)glfwGetTime() * 50.0f),
-                    glm::vec3(0, 1, 0)
-                );
-            }
-        }*/
-
-        VulkanEngine::Update(glm::vec4(0, 0, 0, 255));
+        VulkanEngine::Begin(glm::vec4(0, 0, 0, 255));
 
         shader.Bind();
+
+        vkCmdBindDescriptorSets(VulkanCore::CurrentFrame->buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, VulkanCore::PipelineLayout, 0, 1, 
+                                &textureSets[VulkanCore::CurrentImageIndex], 0, VK_NULL_HANDLE);
 
         VulkanEngine::SetVertexLayout(
             {VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32_SFLOAT},
             {0,                          sizeof(float) * 3,          sizeof(float) * 6      },
             sizeof(float) * 8
         );
-        VulkanEngine::AppendVertexBuffer(vertices, sizeof(float) * 8, 36, 0);
+        if (firstTime) {
+            VulkanEngine::AppendVertexBuffer(vertices, sizeof(float) * 8, 36, 0);
+            firstTime = false;
+        }
         VulkanEngine::AppendInstanceBuffer(instances, sizeof(Instance_t), INSTANCES, 0);
 
         ShaderPushConstant_t constants = {
@@ -214,11 +253,14 @@ int main(void) {
 
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, 36, INSTANCES, 0, 0);
 
-        VulkanEngine::EndFrame();
+        VulkanEngine::End();
         Window::End();
 
         fprintf(stderr, "%d\n", Window::Fps);
     }
+
+    shader.Destroy();
+
     VulkanEngine::Destroy();
     Window::Destroy();
 }

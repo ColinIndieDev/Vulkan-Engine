@@ -1,37 +1,43 @@
 [
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o CMakeFiles/Game.dir/src/main.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/main.cpp",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/main.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/main.cpp",
   "file": "/home/colin/Projects/Vulkan-Engine/src/main.cpp",
   "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/main.cpp.o"
 },
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o CMakeFiles/Game.dir/src/Engine/Shader.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Shader.cpp",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/Engine/Shader.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Shader.cpp",
   "file": "/home/colin/Projects/Vulkan-Engine/src/Engine/Shader.cpp",
   "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/Engine/Shader.cpp.o"
 },
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/VulkanEngine.cpp",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/VulkanEngine.cpp",
   "file": "/home/colin/Projects/Vulkan-Engine/src/Engine/VulkanEngine.cpp",
   "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/Engine/VulkanEngine.cpp.o"
 },
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o CMakeFiles/Game.dir/src/Engine/Window.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Window.cpp",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/Engine/Window.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Window.cpp",
   "file": "/home/colin/Projects/Vulkan-Engine/src/Engine/Window.cpp",
   "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/Engine/Window.cpp.o"
 },
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -g -std=gnu++17 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Camera3D.cpp",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Camera3D.cpp",
   "file": "/home/colin/Projects/Vulkan-Engine/src/Engine/Camera3D.cpp",
   "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/Engine/Camera3D.cpp.o"
 },
 {
   "directory": "/home/colin/Projects/Vulkan-Engine/build",
-  "command": "/usr/bin/cc -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -g -std=gnu99 -g -O0 -fno-omit-frame-pointer -fsanitize=address,undefined -o _deps/volk-build/CMakeFiles/volk.dir/volk.c.o -c /home/colin/Projects/Vulkan-Engine/build/_deps/volk-src/volk.c",
+  "command": "/usr/bin/c++ -DVK_NO_PROTOTYPES -I/home/colin/Projects/Vulkan-Engine/src/Engine -I/home/colin/Projects/Vulkan-Engine/build/_deps/stb-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -I/home/colin/Projects/Vulkan-Engine/build/_deps/vma-src/include -O3 -DNDEBUG -std=gnu++17 -g -O3 -DNDEBUG -o CMakeFiles/Game.dir/src/Engine/Texture.cpp.o -c /home/colin/Projects/Vulkan-Engine/src/Engine/Texture.cpp",
+  "file": "/home/colin/Projects/Vulkan-Engine/src/Engine/Texture.cpp",
+  "output": "/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir/src/Engine/Texture.cpp.o"
+},
+{
+  "directory": "/home/colin/Projects/Vulkan-Engine/build",
+  "command": "/usr/bin/cc -I/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src -O3 -DNDEBUG -std=gnu99 -g -O3 -DNDEBUG -o _deps/volk-build/CMakeFiles/volk.dir/volk.c.o -c /home/colin/Projects/Vulkan-Engine/build/_deps/volk-src/volk.c",
   "file": "/home/colin/Projects/Vulkan-Engine/build/_deps/volk-src/volk.c",
   "output": "/home/colin/Projects/Vulkan-Engine/build/_deps/volk-build/CMakeFiles/volk.dir/volk.c.o"
 }
