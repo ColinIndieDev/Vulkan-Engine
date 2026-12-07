@@ -1,8 +1,0 @@
-/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/Game.dir
-/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/edit_cache.dir
-/home/colin/Projects/Vulkan-Engine/build/CMakeFiles/rebuild_cache.dir
-/home/colin/Projects/Vulkan-Engine/build/_deps/volk-build/CMakeFiles/volk.dir
-/home/colin/Projects/Vulkan-Engine/build/_deps/volk-build/CMakeFiles/edit_cache.dir
-/home/colin/Projects/Vulkan-Engine/build/_deps/volk-build/CMakeFiles/rebuild_cache.dir
-/home/colin/Projects/Vulkan-Engine/build/_deps/vma-build/CMakeFiles/edit_cache.dir
-/home/colin/Projects/Vulkan-Engine/build/_deps/vma-build/CMakeFiles/rebuild_cache.dir

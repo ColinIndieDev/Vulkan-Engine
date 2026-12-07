@@ -1,9 +1,0 @@
-{
-	"InstallScripts" : 
-	[
-		"/home/colin/Projects/Vulkan-Engine/build/cmake_install.cmake",
-		"/home/colin/Projects/Vulkan-Engine/build/_deps/volk-build/cmake_install.cmake",
-		"/home/colin/Projects/Vulkan-Engine/build/_deps/vma-build/cmake_install.cmake"
-	],
-	"Parallel" : false
-}

@@ -1,5 +1,6 @@
 #include "Texture.hpp"
 #include "AllocatedBuffer.hpp"
+#include "VulkanCore.hpp"
 #include <vulkan/vulkan_core.h>
 
 #define STB_IMAGE_IMPLEMENTATION
@@ -216,20 +217,22 @@ void Texture_t::Destroy() {
     }
 }
 
-void Texture_t::UpdateDescriptor(VkDescriptorSet descriptorSet) {
+void Texture_t::UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint) {
     VkDescriptorImageInfo imageInfo = {
         .sampler = sampler,
         .imageView = imageView,
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
     };
-    VkWriteDescriptorSet writeDescriptor = {
-        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = descriptorSet,
-        .dstBinding = 0,
-        .dstArrayElement = 0,
-        .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .pImageInfo = &imageInfo
-    };
-    vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        VkWriteDescriptorSet writeDescriptor = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = textureDescriptor.set,
+            .dstBinding = bindingPoint,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &imageInfo
+        };
+        vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+    }
 }

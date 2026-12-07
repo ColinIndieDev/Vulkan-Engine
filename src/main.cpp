@@ -1,7 +1,7 @@
-#include "Texture.hpp"
 #include <ctime>
 
 #include <volk.h>
+#include <vulkan/vulkan_core.h>
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
@@ -10,7 +10,7 @@
 #include <Window.hpp>
 #include <Shader.hpp>
 #include <VulkanEngine.hpp>
-#include <vulkan/vulkan_core.h>
+#include <Texture.hpp>
 
 float vertices[288] = {
     // Back face (Z-)
@@ -121,61 +121,36 @@ int main(void) {
 
     VulkanEngine::Init(VK_API_VERSION_1_4);
 
-    // Create descriptor layouts
-    std::vector<VkDescriptorSetLayout> textureSetLayout(1);
-    VkDescriptorSetLayoutBinding textureBinding = {
-        .binding = 0,
-        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .descriptorCount = 1,
-        .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
-        .pImmutableSamplers = VK_NULL_HANDLE
-    };
-    VkDescriptorSetLayoutCreateInfo layoutInfo = {
-        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
-        .bindingCount = 1,
-        .pBindings = &textureBinding
-    };
-    VULKAN_CREATE_ERROR(vkCreateDescriptorSetLayout(VulkanCore::Device, &layoutInfo, VK_NULL_HANDLE, &textureSetLayout[0]), "Cannot create descriptor set layout");
+    VkDescriptorSetLayout textureSetLayout = TextureDescriptor::CreateLayout(2);
+    std::vector<VkDescriptorSetLayout> setLayouts = { textureSetLayout };
 
-    std::vector<VkDescriptorSetLayout> frameLayouts(MAX_FRAMES_IN_FLIGHT);
-    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        frameLayouts[i] = textureSetLayout[0];
-    }
-
-    VulkanEngine::Init2(sizeof(ShaderPushConstant_t), textureSetLayout);
+    VulkanEngine::Init2(sizeof(ShaderPushConstant_t), setLayouts);
 
     // Create descriptor pool
     VkDescriptorPoolSize poolSize = {
         .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .descriptorCount = 100
+        .descriptorCount = 2
     };
     VkDescriptorPoolCreateInfo poolCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = 100,
+        .maxSets = 1,
         .poolSizeCount = 1,
         .pPoolSizes = &poolSize
     };
     VkDescriptorPool texturePool;
     VULKAN_CREATE_ERROR(vkCreateDescriptorPool(VulkanCore::Device, &poolCreateInfo, VK_NULL_HANDLE, &texturePool), "Cannot create descriptor pool");
 
-    // Allocate descriptor set
-    VkDescriptorSetAllocateInfo setAllocateInfo = {
-        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-        .descriptorPool = texturePool,
-        .descriptorSetCount = MAX_FRAMES_IN_FLIGHT,
-        .pSetLayouts = frameLayouts.data()
-    };
-    VkDescriptorSet textureSets[MAX_FRAMES_IN_FLIGHT];
-    VULKAN_CREATE_ERROR(vkAllocateDescriptorSets(VulkanCore::Device, &setAllocateInfo, textureSets), "Cannot create descriptor set");
+    TextureDescriptor_t textureDescriptor(texturePool, &textureSetLayout);
 
-    Shader_t shader = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", sizeof(ShaderPushConstant_t), textureSetLayout);
+    Shader_t shader = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", sizeof(ShaderPushConstant_t), setLayouts);
 
-    Texture_t texture("assets/image2.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    texture.UpdateDescriptor(textureSets[0]);
-    texture.UpdateDescriptor(textureSets[1]);
+    Texture_t texture("assets/image.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    Texture_t texture2("assets/image2.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    texture.UpdateDescriptor(textureDescriptor, 0);
+    texture2.UpdateDescriptor(textureDescriptor, 1);
 
-    VulkanEngine::CreateVertexBuffers(1);
-    VulkanEngine::CreateInstanceBuffers(1);
+    VertexBuffer_t vertexBuffer;
+    InstanceBuffer_t instanceBuffer;
 
     Instance_t instances[INSTANCES];    
     glm::vec3 instancePositions[INSTANCES];
@@ -228,9 +203,7 @@ int main(void) {
         VulkanEngine::Begin(glm::vec4(0, 0, 0, 255));
 
         shader.Bind();
-
-        vkCmdBindDescriptorSets(VulkanCore::CurrentFrame->buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, VulkanCore::PipelineLayout, 0, 1, 
-                                &textureSets[VulkanCore::CurrentImageIndex], 0, VK_NULL_HANDLE);
+        textureDescriptor.Bind();
 
         VulkanEngine::SetVertexLayout(
             {VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32_SFLOAT},
@@ -238,27 +211,31 @@ int main(void) {
             sizeof(float) * 8
         );
         if (firstTime) {
-            VulkanEngine::AppendVertexBuffer(vertices, sizeof(float) * 8, 36, 0);
+            VulkanEngine::FillVertexBuffer(vertices, sizeof(float) * 8, 36, vertexBuffer);
             firstTime = false;
         }
-        VulkanEngine::AppendInstanceBuffer(instances, sizeof(Instance_t), INSTANCES, 0);
+        VulkanEngine::FillInstanceBuffer(instances, sizeof(Instance_t), INSTANCES, instanceBuffer);
 
         ShaderPushConstant_t constants = {
-            .vertexBufferAddress = VulkanCore::VertexBufferAdresses[0],
-            .instanceBufferAddress = VulkanCore::InstanceBufferAdresses[0],
+            .vertexBufferAddress = vertexBuffer.address,
+            .instanceBufferAddress = instanceBuffer.address,
             .projection = perspective,
             .view = camera.GetViewMatrix()
         };
-        vkCmdPushConstants(VulkanCore::CurrentFrame->buffer, VulkanCore::PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof(ShaderPushConstant_t), &constants);
+        VulkanEngine::SubmitVertexShaderPushConstants(0, sizeof(ShaderPushConstant_t), &constants);
 
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, 36, INSTANCES, 0, 0);
 
         VulkanEngine::End();
         Window::End();
 
-        fprintf(stderr, "%d\n", Window::Fps);
+        // fprintf(stderr, "%d\n", Window::Fps);
     }
 
+    textureDescriptor.Destroy();
+    texture.Destroy();
+    vertexBuffer.Destroy();
+    instanceBuffer.Destroy();
     shader.Destroy();
 
     VulkanEngine::Destroy();

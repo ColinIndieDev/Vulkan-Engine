@@ -6,6 +6,8 @@
 #include <vulkan/vulkan_core.h>
 #include <vk_mem_alloc.h>
 
+#include <TextureDescriptor.hpp>
+
 struct Texture_t {
     VkImage image = VK_NULL_HANDLE;
     VmaAllocation allocation = VK_NULL_HANDLE;
@@ -18,5 +20,5 @@ struct Texture_t {
     Texture_t() = default;
     Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode);
     void Destroy();
-    void UpdateDescriptor(VkDescriptorSet descriptorSet);
+    void UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint);
 };
