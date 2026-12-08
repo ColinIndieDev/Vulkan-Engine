@@ -10,9 +10,13 @@ namespace VulkanEngine {
     inline bool RequireSwapchainRecreate = false;
     inline bool Cleanup = false;
 
+    inline VkDescriptorPool DescriptorPool = VK_NULL_HANDLE;
+
     void Init(uint32_t vkVersion);
-    void Init2(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
+    void InitPipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
     void Destroy();
+
+    void CreateDescriptorPool(uint32_t descriptorCount, uint32_t maximumDescriptorSets);
 
     void FillVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, VertexBuffer_t &vertexBuffer);
     void FillInstanceBuffer(void *instances, uint32_t memberSize, uint32_t size, InstanceBuffer_t &instanceBuffer);
@@ -22,6 +26,5 @@ namespace VulkanEngine {
     void SubmitShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
 
     void Begin(glm::vec4 clearColor);
-    void SetVertexLayout(const std::vector<VkFormat> &formats, const std::vector<uint32_t> &offsets, uint32_t vertexSize);
     void End();
 }

@@ -18,59 +18,78 @@ namespace VulkanEngine {
         VulkanCore::CreateDevice();
         VulkanCore::InitVMA(vkVersion);
         VulkanCore::CreateSwapchain(Window::ScreenWidth, Window::ScreenHeight, Window::Vsync);
-    }
-
-    void Init2(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
-        VulkanCore::CreatePipelineLayout(shaderPushConstantsSize, descriptorSetLayouts);
         VulkanCore::CreateSyncResources();
         VulkanCore::CreateCommandBuffers();
+    }
+
+    void InitPipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
+        VulkanCore::CreatePipelineLayout(shaderPushConstantsSize, descriptorSetLayouts);
     }
 
     void Destroy() {
         if (VulkanCore::Device) {
             vkDeviceWaitIdle(VulkanCore::Device);
         }
+        if (DescriptorPool) {
+            vkDestroyDescriptorPool(VulkanCore::Device, DescriptorPool, VK_NULL_HANDLE);
+            DescriptorPool = VK_NULL_HANDLE;
+        }
         for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
             if (VulkanCore::Frames[i].pool) {
-                vkDestroyCommandPool(VulkanCore::Device, VulkanCore::Frames[i].pool, NULL);
-                VulkanCore::Frames[i].pool = NULL;
+                vkDestroyCommandPool(VulkanCore::Device, VulkanCore::Frames[i].pool, VK_NULL_HANDLE);
+                VulkanCore::Frames[i].pool = VK_NULL_HANDLE;
             }
             if (VulkanCore::Frames[i].imageAquiredSemaphore) {
-                vkDestroySemaphore(VulkanCore::Device, VulkanCore::Frames[i].imageAquiredSemaphore, NULL);
-                VulkanCore::Frames[i].imageAquiredSemaphore = NULL;
+                vkDestroySemaphore(VulkanCore::Device, VulkanCore::Frames[i].imageAquiredSemaphore, VK_NULL_HANDLE);
+                VulkanCore::Frames[i].imageAquiredSemaphore = VK_NULL_HANDLE;
             }
         }
         if (VulkanCore::CommandPool) {
-            vkDestroyCommandPool(VulkanCore::Device, VulkanCore::CommandPool, NULL);
-            VulkanCore::CommandPool = NULL;
+            vkDestroyCommandPool(VulkanCore::Device, VulkanCore::CommandPool, VK_NULL_HANDLE);
+            VulkanCore::CommandPool = VK_NULL_HANDLE;
         }
         if (VulkanCore::TimelineSemaphore) {
-            vkDestroySemaphore(VulkanCore::Device, VulkanCore::TimelineSemaphore, NULL);
-            VulkanCore::TimelineSemaphore = NULL;
+            vkDestroySemaphore(VulkanCore::Device, VulkanCore::TimelineSemaphore, VK_NULL_HANDLE);
+            VulkanCore::TimelineSemaphore = VK_NULL_HANDLE;
         }
         if (VulkanCore::PipelineLayout) {
-            vkDestroyPipelineLayout(VulkanCore::Device, VulkanCore::PipelineLayout, NULL);
-            VulkanCore::PipelineLayout = NULL;
+            vkDestroyPipelineLayout(VulkanCore::Device, VulkanCore::PipelineLayout, VK_NULL_HANDLE);
+            VulkanCore::PipelineLayout = VK_NULL_HANDLE;
         }
         VulkanCore::DestroySwapchain();
         delete[] VulkanCore::Swapchain.images;
         if (VulkanCore::Allocator) {
             vmaDestroyAllocator(VulkanCore::Allocator);
-            VulkanCore::Allocator = NULL;
+            VulkanCore::Allocator = VK_NULL_HANDLE;
         }
         if (VulkanCore::Device) {
-            vkDestroyDevice(VulkanCore::Device, NULL);
-            VulkanCore::Device = NULL;
+            vkDestroyDevice(VulkanCore::Device, VK_NULL_HANDLE);
+            VulkanCore::Device = VK_NULL_HANDLE;
         }
         if (VulkanCore::Surface) {
-            vkDestroySurfaceKHR(VulkanCore::Instance, VulkanCore::Surface, NULL);
-            VulkanCore::Surface = NULL;
+            vkDestroySurfaceKHR(VulkanCore::Instance, VulkanCore::Surface, VK_NULL_HANDLE);
+            VulkanCore::Surface = VK_NULL_HANDLE;
         }
         if (VulkanCore::Instance) {
-            vkDestroyInstance(VulkanCore::Instance, NULL);
-            VulkanCore::Instance = NULL;
+            vkDestroyInstance(VulkanCore::Instance, VK_NULL_HANDLE);
+            VulkanCore::Instance = VK_NULL_HANDLE;
         }
         volkFinalize();
+    }
+
+    void CreateDescriptorPool(uint32_t descriptorCount, uint32_t maximumDescriptorSets) {
+        VkDescriptorPoolSize poolSize = {
+            .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .descriptorCount = descriptorCount
+        };
+        VkDescriptorPoolCreateInfo poolCreateInfo = {
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+            .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
+            .maxSets = maximumDescriptorSets,
+            .poolSizeCount = 1,
+            .pPoolSizes = &poolSize
+        };
+        VULKAN_CREATE_ERROR(vkCreateDescriptorPool(VulkanCore::Device, &poolCreateInfo, VK_NULL_HANDLE, &DescriptorPool), "Cannot create descriptor pool");
     }
 
     void FillVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, VertexBuffer_t &vertexBuffer) {
@@ -345,27 +364,6 @@ namespace VulkanEngine {
         vkCmdSetColorBlendEnableEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &blendEnabled);
     }
 
-    void SetVertexLayout(const std::vector<VkFormat> &formats, const std::vector<uint32_t> &offsets, uint32_t vertexSize) {
-        VkVertexInputBindingDescription2EXT bindingDescription = {
-            .sType = VK_STRUCTURE_TYPE_VERTEX_INPUT_BINDING_DESCRIPTION_2_EXT,
-            .pNext = NULL,
-            .binding = 0,
-            .stride = vertexSize,
-            .inputRate = VK_VERTEX_INPUT_RATE_VERTEX,
-            .divisor = 1
-        };
-        VkVertexInputAttributeDescription2EXT attributeDescriptions[formats.size()];
-        for (int i = 0; i < formats.size(); ++i) {
-            attributeDescriptions[i].sType = VK_STRUCTURE_TYPE_VERTEX_INPUT_ATTRIBUTE_DESCRIPTION_2_EXT;
-            attributeDescriptions[i].pNext = NULL;
-            attributeDescriptions[i].location = i;
-            attributeDescriptions[i].binding = 0;
-            attributeDescriptions[i].format = formats[i];
-            attributeDescriptions[i].offset = offsets[i];
-        }
-        vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 1, &bindingDescription, formats.size(), attributeDescriptions);
-    }
-    
     void End() {
         vkCmdEndRendering(VulkanCore::CurrentFrame->buffer);
 

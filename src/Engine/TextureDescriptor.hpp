@@ -4,16 +4,15 @@
 #include <vulkan/vulkan_core.h>
 
 #include "VulkanCore.hpp"
+#include "VulkanEngine.hpp"
 
 struct TextureDescriptor_t {
     VkDescriptorSet set = VK_NULL_HANDLE;
-    VkDescriptorPool *pool = NULL;
 
-    TextureDescriptor_t(VkDescriptorPool texturePool, VkDescriptorSetLayout *textureLayouts) {
-        pool = &texturePool;
+    TextureDescriptor_t(VkDescriptorSetLayout *textureLayouts) {
         VkDescriptorSetAllocateInfo setAllocateInfo = {
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-            .descriptorPool = texturePool,
+            .descriptorPool = VulkanEngine::DescriptorPool,
             .descriptorSetCount = 1,
             .pSetLayouts = textureLayouts
         };
@@ -21,19 +20,13 @@ struct TextureDescriptor_t {
     }
 
     void Destroy() {
-        if (!pool) return;
         if (!set) return;
-        vkFreeDescriptorSets(VulkanCore::Device, *pool, MAX_FRAMES_IN_FLIGHT, &set);
-    }
-
-    void Bind() {
-        vkCmdBindDescriptorSets(VulkanCore::CurrentFrame->buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, VulkanCore::PipelineLayout, 0, 1, 
-                                &set, 0, VK_NULL_HANDLE);
+        vkFreeDescriptorSets(VulkanCore::Device, VulkanEngine::DescriptorPool, 1, &set);
     }
 };
 
 namespace TextureDescriptor {
-    inline VkDescriptorSetLayout CreateLayout(uint32_t totalBindingPoints) {
+    inline VkDescriptorSetLayout CreateSetLayout(uint32_t totalBindingPoints) {
         VkDescriptorSetLayoutBinding bindings[totalBindingPoints];
         for (int i = 0; i < totalBindingPoints; ++i) {
             bindings[i] = {
@@ -56,12 +49,12 @@ namespace TextureDescriptor {
         return setLayout;
     }
 
-    inline void Bind(TextureDescriptor_t descriptors[], uint32_t n) {
-        VkDescriptorSet sets[n];
-        for (int i = 0; i < n; ++i) {
+    inline void Bind(const std::vector<TextureDescriptor_t> &descriptors) {
+        VkDescriptorSet sets[descriptors.size()];
+        for (int i = 0; i < descriptors.size(); ++i) {
             sets[i] = descriptors[i].set;
         }
-        vkCmdBindDescriptorSets(VulkanCore::CurrentFrame->buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, VulkanCore::PipelineLayout, 0, n, 
+        vkCmdBindDescriptorSets(VulkanCore::CurrentFrame->buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, VulkanCore::PipelineLayout, 0, descriptors.size(), 
                                 sets, 0, VK_NULL_HANDLE);
     }
 }

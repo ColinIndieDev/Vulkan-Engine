@@ -12,6 +12,50 @@
 #include <VulkanEngine.hpp>
 #include <Texture.hpp>
 
+float cubemapVertices[108] = {
+    -1.0f,  1.0f, -1.0f,
+    -1.0f, -1.0f, -1.0f,
+     1.0f, -1.0f, -1.0f,
+     1.0f, -1.0f, -1.0f,
+     1.0f,  1.0f, -1.0f,
+    -1.0f,  1.0f, -1.0f,
+
+    -1.0f, -1.0f,  1.0f,
+    -1.0f, -1.0f, -1.0f,
+    -1.0f,  1.0f, -1.0f,
+    -1.0f,  1.0f, -1.0f,
+    -1.0f,  1.0f,  1.0f,
+    -1.0f, -1.0f,  1.0f,
+
+     1.0f, -1.0f, -1.0f,
+     1.0f, -1.0f,  1.0f,
+     1.0f,  1.0f,  1.0f,
+     1.0f,  1.0f,  1.0f,
+     1.0f,  1.0f, -1.0f,
+     1.0f, -1.0f, -1.0f,
+
+    -1.0f, -1.0f,  1.0f,
+    -1.0f,  1.0f,  1.0f,
+     1.0f,  1.0f,  1.0f,
+     1.0f,  1.0f,  1.0f,
+     1.0f, -1.0f,  1.0f,
+    -1.0f, -1.0f,  1.0f,
+
+    -1.0f,  1.0f, -1.0f,
+     1.0f,  1.0f, -1.0f,
+     1.0f,  1.0f,  1.0f,
+     1.0f,  1.0f,  1.0f,
+    -1.0f,  1.0f,  1.0f,
+    -1.0f,  1.0f, -1.0f,
+
+    -1.0f, -1.0f, -1.0f,
+    -1.0f, -1.0f,  1.0f,
+     1.0f, -1.0f, -1.0f,
+     1.0f, -1.0f, -1.0f,
+    -1.0f, -1.0f,  1.0f,
+     1.0f, -1.0f,  1.0f
+};
+
 float vertices[288] = {
     // Back face (Z-)
     -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, -1.0f,  0.0f, 0.0f,
@@ -73,6 +117,12 @@ struct ShaderPushConstant_t {
     alignas(16) glm::mat4 view;
 };
 
+struct ShaderPushConstantCubemap_t {
+    uint64_t vertexBufferAddress = 0;
+    alignas(16) glm::mat4 projection;
+    alignas(16) glm::mat4 view;
+};
+
 Camera3D camera(glm::vec3(0, 0, -10), 45.0f, 0.1f);
 
 glm::mat4 perspective;
@@ -121,35 +171,35 @@ int main(void) {
 
     VulkanEngine::Init(VK_API_VERSION_1_4);
 
-    VkDescriptorSetLayout textureSetLayout = TextureDescriptor::CreateLayout(2);
-    std::vector<VkDescriptorSetLayout> setLayouts = { textureSetLayout };
+    VkDescriptorSetLayout textureSet0Layout = TextureDescriptor::CreateSetLayout(2);
+    VkDescriptorSetLayout textureSet1Layout = TextureDescriptor::CreateSetLayout(1);
+    std::vector<VkDescriptorSetLayout> setLayouts = { textureSet0Layout, textureSet1Layout };
 
-    VulkanEngine::Init2(sizeof(ShaderPushConstant_t), setLayouts);
+    VulkanEngine::InitPipelineLayout(sizeof(ShaderPushConstant_t), setLayouts);
+    VulkanEngine::CreateDescriptorPool(100, 2);
 
-    // Create descriptor pool
-    VkDescriptorPoolSize poolSize = {
-        .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .descriptorCount = 2
-    };
-    VkDescriptorPoolCreateInfo poolCreateInfo = {
-        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = 1,
-        .poolSizeCount = 1,
-        .pPoolSizes = &poolSize
-    };
-    VkDescriptorPool texturePool;
-    VULKAN_CREATE_ERROR(vkCreateDescriptorPool(VulkanCore::Device, &poolCreateInfo, VK_NULL_HANDLE, &texturePool), "Cannot create descriptor pool");
-
-    TextureDescriptor_t textureDescriptor(texturePool, &textureSetLayout);
+    TextureDescriptor_t textureDescriptor0 = TextureDescriptor_t(&textureSet0Layout);
+    TextureDescriptor_t textureDescriptor1 = TextureDescriptor_t(&textureSet1Layout);
 
     Shader_t shader = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", sizeof(ShaderPushConstant_t), setLayouts);
+    Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", sizeof(ShaderPushConstant_t), setLayouts);
 
-    Texture_t texture("assets/image.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    Texture_t texture2("assets/image2.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    texture.UpdateDescriptor(textureDescriptor, 0);
-    texture2.UpdateDescriptor(textureDescriptor, 1);
+    Texture_t texture = CreateTexture("assets/image.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    Texture_t texture2 = CreateTexture("assets/image2.png", VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    Texture_t cubemap = CreateCubemapTexture((const std::string[]){
+                                                 "assets/sky/px.png",
+                                                 "assets/sky/nx.png",
+                                                 "assets/sky/py.png",
+                                                 "assets/sky/ny.png",
+                                                 "assets/sky/nz.png",
+                                                 "assets/sky/pz.png",
+                                             }, VK_FILTER_NEAREST, VK_SAMPLER_MIPMAP_MODE_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
+    texture.UpdateDescriptor(textureDescriptor0, 0);
+    texture2.UpdateDescriptor(textureDescriptor0, 1);
+    cubemap.UpdateDescriptor(textureDescriptor1, 0);
 
     VertexBuffer_t vertexBuffer;
+    VertexBuffer_t vertexBufferCubemap;
     InstanceBuffer_t instanceBuffer;
 
     Instance_t instances[INSTANCES];    
@@ -202,20 +252,16 @@ int main(void) {
 
         VulkanEngine::Begin(glm::vec4(0, 0, 0, 255));
 
-        shader.Bind();
-        textureDescriptor.Bind();
+        TextureDescriptor::Bind({textureDescriptor0, textureDescriptor1});
 
-        VulkanEngine::SetVertexLayout(
-            {VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32_SFLOAT},
-            {0,                          sizeof(float) * 3,          sizeof(float) * 6      },
-            sizeof(float) * 8
-        );
         if (firstTime) {
             VulkanEngine::FillVertexBuffer(vertices, sizeof(float) * 8, 36, vertexBuffer);
+            VulkanEngine::FillVertexBuffer(cubemapVertices, sizeof(float) * 3, 36, vertexBufferCubemap);
             firstTime = false;
         }
         VulkanEngine::FillInstanceBuffer(instances, sizeof(Instance_t), INSTANCES, instanceBuffer);
 
+        shader.Bind();
         ShaderPushConstant_t constants = {
             .vertexBufferAddress = vertexBuffer.address,
             .instanceBufferAddress = instanceBuffer.address,
@@ -223,17 +269,35 @@ int main(void) {
             .view = camera.GetViewMatrix()
         };
         VulkanEngine::SubmitVertexShaderPushConstants(0, sizeof(ShaderPushConstant_t), &constants);
-
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, 36, INSTANCES, 0, 0);
+
+        cubemapShader.Bind();
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_NONE);
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS_OR_EQUAL);
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        glm::mat4 view = camera.GetViewMatrix();
+        view = glm::mat4(glm::mat3(view));
+        ShaderPushConstantCubemap_t constantsCubemap = {
+            .vertexBufferAddress = vertexBufferCubemap.address,
+            .projection = perspective,
+            .view = view
+        };
+        VulkanEngine::SubmitVertexShaderPushConstants(0, sizeof(ShaderPushConstant_t), &constantsCubemap);
+        vkCmdDraw(VulkanCore::CurrentFrame->buffer, 36, 1, 0, 0);
 
         VulkanEngine::End();
         Window::End();
 
-        // fprintf(stderr, "%d\n", Window::Fps);
+        fprintf(stderr, "FPS: %d\n", Window::Fps);
     }
 
-    textureDescriptor.Destroy();
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSet0Layout, VK_NULL_HANDLE);
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSet1Layout, VK_NULL_HANDLE);
+    textureDescriptor0.Destroy();
+    textureDescriptor1.Destroy();
     texture.Destroy();
+    texture2.Destroy();
+    cubemap.Destroy();
     vertexBuffer.Destroy();
     instanceBuffer.Destroy();
     shader.Destroy();

@@ -6,16 +6,33 @@
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>
 
-#include "VulkanEngine.hpp"
-
 void TransitionImageLayout(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout oldLayout, VkImageLayout newLayout, 
                            VkPipelineStageFlags2 srcStage, VkAccessFlags2 srcAccess, 
                            VkPipelineStageFlags2 dstStage, VkAccessFlags2 dstAccess);
 void CopyStagingBufferToImage(VkCommandBuffer commandBuffer, VkBuffer buffer, VkImage image, uint32_t width, uint32_t height);
+void CopyStagingBufferToCubemap(VkCommandBuffer commandBuffer, VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, VkDeviceSize imageSize);
 void UploadTexture(Texture_t &texture, VkBuffer stagingBuffer);
+void UploadCubemapTexture(Texture_t &texture, VkBuffer stagingBuffer, VkDeviceSize imageSize);
 void DestroyTexture(Texture_t &texture);
 
-Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode) {
+void FlipImageHorizontal(uint8_t *pixels, int width, int height, int channels) {
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width / 2; x++) {
+            for (int c = 0; c < channels; c++) {
+                int idx1 = (y * width + x) * channels + c;
+                int idx2 = (y * width + (width - 1 - x)) * channels + c;
+                uint8_t temp = pixels[idx1];
+                pixels[idx1] = pixels[idx2];
+                pixels[idx2] = temp;
+            }
+        }
+    }
+}
+
+#pragma region Texture
+Texture_t CreateTexture(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode) {
+    Texture_t texture;
+
     int width = 0, height = 0, channels = 0;
     uint8_t *pixels = stbi_load(path.c_str(), &width, &height, &channels, STBI_rgb_alpha);
     if (!pixels) {
@@ -23,8 +40,8 @@ Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMo
         VULKAN_ERROR("Cannot load image at \'%s\'", path.c_str());
     }
 
-    this->width = width;
-    this->height = height;
+    texture.width = width;
+    texture.height = height;
 
     VkDeviceSize imageSize = width * height * 4;
     AllocatedBuffer_t stagingBuffer(imageSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_AUTO, 
@@ -41,14 +58,14 @@ Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMo
     VkImageCreateInfo imageCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType = VK_IMAGE_TYPE_2D,
-        .format = format,
+        .format = texture.format,
         .extent = {
             .width = (uint32_t)width,
             .height = (uint32_t)height,
             .depth = 1,
         },
-        .mipLevels = mipLevels,
-        .arrayLayers = arrayLayers,
+        .mipLevels = texture.mipLevels,
+        .arrayLayers = texture.arrayLayers,
         .samples = VK_SAMPLE_COUNT_1_BIT,
         .tiling = VK_IMAGE_TILING_OPTIMAL,
         .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
@@ -58,17 +75,17 @@ Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMo
     VmaAllocationCreateInfo allocationCreateInfo = {
         .usage = VMA_MEMORY_USAGE_AUTO
     };
-    VULKAN_CREATE_ERROR(vmaCreateImage(VulkanCore::Allocator, &imageCreateInfo, &allocationCreateInfo, &image, &allocation, VK_NULL_HANDLE), "Cannot create image");
+    VULKAN_CREATE_ERROR(vmaCreateImage(VulkanCore::Allocator, &imageCreateInfo, &allocationCreateInfo, &texture.image, &texture.allocation, VK_NULL_HANDLE), "Cannot create image");
 
-    UploadTexture(*this, stagingBuffer.buffer);
+    UploadTexture(texture, stagingBuffer.buffer);
 
     stagingBuffer.Destroy();
 
     VkImageViewCreateInfo viewCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
-        .image = image,
+        .image = texture.image,
         .viewType = VK_IMAGE_VIEW_TYPE_2D,
-        .format = format,
+        .format = texture.format,
         .subresourceRange = {
             .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
             .baseMipLevel = 0,
@@ -77,7 +94,7 @@ Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMo
             .layerCount = 1
         }
     };
-    VULKAN_CREATE_ERROR(vkCreateImageView(VulkanCore::Device, &viewCreateInfo, VK_NULL_HANDLE, &imageView), "Cannot create image view");
+    VULKAN_CREATE_ERROR(vkCreateImageView(VulkanCore::Device, &viewCreateInfo, VK_NULL_HANDLE, &texture.imageView), "Cannot create image view");
 
     VkSamplerCreateInfo samplerCreateInfo = {
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -97,7 +114,151 @@ Texture_t::Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMo
         .borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,
         .unnormalizedCoordinates = VK_FALSE
     };
-    VULKAN_CREATE_ERROR(vkCreateSampler(VulkanCore::Device, &samplerCreateInfo, VK_NULL_HANDLE, &sampler), "Cannot create texture sampler");
+    VULKAN_CREATE_ERROR(vkCreateSampler(VulkanCore::Device, &samplerCreateInfo, VK_NULL_HANDLE, &texture.sampler), "Cannot create texture sampler");
+
+    return texture;
+}
+
+void Texture_t::Destroy() {
+    if (sampler) {
+        vkDestroySampler(VulkanCore::Device, sampler, VK_NULL_HANDLE);
+        sampler = VK_NULL_HANDLE;
+    }
+    if (imageView != VK_NULL_HANDLE) {
+        vkDestroyImageView(VulkanCore::Device, imageView, VK_NULL_HANDLE);
+        imageView = VK_NULL_HANDLE;
+    }
+    if (image != VK_NULL_HANDLE) {
+        vmaDestroyImage(VulkanCore::Allocator, image, allocation);
+        image = VK_NULL_HANDLE;
+        allocation = VK_NULL_HANDLE;
+    }
+}
+
+void Texture_t::UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint) {
+    VkDescriptorImageInfo imageInfo = {
+        .sampler = sampler,
+        .imageView = imageView,
+        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+    };
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        VkWriteDescriptorSet writeDescriptor = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = textureDescriptor.set,
+            .dstBinding = bindingPoint,
+            .dstArrayElement = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &imageInfo
+        };
+        vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+    }
+}
+#pragma endregion
+
+Texture_t CreateCubemapTexture(const std::string paths[6], VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode) {
+    Texture_t texture;
+
+    int width = 0, height = 0, channels = 0;
+    uint8_t *facePixels[6] = {0};
+    for (int i = 0; i < 6; ++i) {
+        int w = 0, h = 0;
+        facePixels[i] = stbi_load(paths[i].c_str(), &w, &h, &channels, STBI_rgb_alpha);
+        FlipImageHorizontal(facePixels[i], w, h, channels);
+        if (!facePixels[i]) {
+            stbi_image_free(facePixels[i]);
+            VULKAN_ERROR("Cannot load image at \'%s\'", paths[i].c_str());
+        }
+        if (i == 0) {
+            width = w;
+            height = h;
+        } else if (w != width || h != height) {
+            for (int j = 0; j < 6; ++j) stbi_image_free(facePixels[j]);
+            VULKAN_ERROR("Cubemap face texture size mismatch at \'%s\'", paths[i].c_str());
+        }
+    }
+
+    texture.width = width;
+    texture.height = height;
+    texture.arrayLayers = 6;
+
+    VkDeviceSize imageSize = width * height * 4;
+    VkDeviceSize cubemapSize = imageSize * 6;
+    AllocatedBuffer_t stagingBuffer(cubemapSize, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, VMA_MEMORY_USAGE_AUTO, 
+                                    VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT);
+    
+    void *data = NULL;
+    VULKAN_CREATE_ERROR(vmaMapMemory(VulkanCore::Allocator, stagingBuffer.allocation, &data), "Cannot map staging buffer");
+    for (int i = 0; i < 6; ++i) {
+        memcpy((uint8_t *)data + i * imageSize, facePixels[i], imageSize);
+        stbi_image_free(facePixels[i]);
+    }
+    vmaFlushAllocation(VulkanCore::Allocator, stagingBuffer.allocation, 0, cubemapSize);
+    vmaUnmapMemory(VulkanCore::Allocator, stagingBuffer.allocation);
+
+    VkImageCreateInfo imageCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .flags = VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .format = texture.format,
+        .extent = {
+            .width = (uint32_t)width,
+            .height = (uint32_t)height,
+            .depth = 1,
+        },
+        .mipLevels = texture.mipLevels,
+        .arrayLayers = 6,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };
+    VmaAllocationCreateInfo allocationCreateInfo = {
+        .usage = VMA_MEMORY_USAGE_AUTO
+    };
+    VULKAN_CREATE_ERROR(vmaCreateImage(VulkanCore::Allocator, &imageCreateInfo, &allocationCreateInfo, &texture.image, &texture.allocation, VK_NULL_HANDLE), "Cannot create image");
+
+    UploadCubemapTexture(texture, stagingBuffer.buffer, imageSize);
+
+    stagingBuffer.Destroy();
+
+    VkImageViewCreateInfo viewCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+        .image = texture.image,
+        .viewType = VK_IMAGE_VIEW_TYPE_CUBE,
+        .format = texture.format,
+        .subresourceRange = {
+            .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+            .baseMipLevel = 0,
+            .levelCount = 1,
+            .baseArrayLayer = 0,
+            .layerCount = 6
+        }
+    };
+    VULKAN_CREATE_ERROR(vkCreateImageView(VulkanCore::Device, &viewCreateInfo, VK_NULL_HANDLE, &texture.imageView), "Cannot create image view");
+
+    VkSamplerCreateInfo samplerCreateInfo = {
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .magFilter = filter,
+        .minFilter = filter,
+        .mipmapMode = mipmapMode,
+        .addressModeU = mode,
+        .addressModeV = mode,
+        .addressModeW = mode,
+        .mipLodBias = 0.0f,
+        .anisotropyEnable = VK_FALSE,
+        .maxAnisotropy = 1.0f,
+        .compareEnable = VK_FALSE,
+        .compareOp = VK_COMPARE_OP_ALWAYS,
+        .minLod = 0.0f,
+        .maxLod = 0.0f,
+        .borderColor = VK_BORDER_COLOR_INT_OPAQUE_BLACK,
+        .unnormalizedCoordinates = VK_FALSE
+    };
+    VULKAN_CREATE_ERROR(vkCreateSampler(VulkanCore::Device, &samplerCreateInfo, VK_NULL_HANDLE, &texture.sampler), "Cannot create texture sampler");
+
+    return texture;
 }
 
 void TransitionImageLayout(VkCommandBuffer commandBuffer, VkImage image, VkImageLayout oldLayout, VkImageLayout newLayout, 
@@ -155,6 +316,34 @@ void CopyStagingBufferToImage(VkCommandBuffer commandBuffer, VkBuffer buffer, Vk
     vkCmdCopyBufferToImage(commandBuffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
 }
 
+void CopyStagingBufferToCubemap(VkCommandBuffer commandBuffer, VkBuffer buffer, VkImage image, uint32_t width, uint32_t height, VkDeviceSize imageSize) {
+    VkBufferImageCopy regions[6];
+    for (int i = 0; i < 6; ++i) {
+        regions[i] = {
+            .bufferOffset = i * imageSize,
+            .bufferRowLength = 0,
+            .bufferImageHeight = 0,
+            .imageSubresource = {
+                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
+                .mipLevel = 0,
+                .baseArrayLayer = (uint32_t)i,
+                .layerCount = 1,
+            },
+            .imageOffset = {
+                .x = 0,
+                .y = 0,
+                .z = 0
+            },
+            .imageExtent = {
+                .width = width,
+                .height = height,
+                .depth = 1
+            }
+        };
+    }
+    vkCmdCopyBufferToImage(commandBuffer, buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 6, regions);
+}
+
 void UploadTexture(Texture_t &texture, VkBuffer stagingBuffer) {
     VkCommandBufferAllocateInfo allocationInfo = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
@@ -164,7 +353,7 @@ void UploadTexture(Texture_t &texture, VkBuffer stagingBuffer) {
     };
 
     VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
-    VULKAN_CREATE_ERROR(vkAllocateCommandBuffers(VulkanCore::Device, &allocationInfo, &commandBuffer), "Cannot create command buffer!");
+    VULKAN_CREATE_ERROR(vkAllocateCommandBuffers(VulkanCore::Device, &allocationInfo, &commandBuffer), "Cannot create command buffer");
 
     VkCommandBufferBeginInfo beginInfo = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
@@ -201,38 +390,48 @@ void UploadTexture(Texture_t &texture, VkBuffer stagingBuffer) {
     vkFreeCommandBuffers(VulkanCore::Device, VulkanCore::CommandPool, 1, &commandBuffer);
 }
 
-void Texture_t::Destroy() {
-    if (sampler) {
-        vkDestroySampler(VulkanCore::Device, sampler, VK_NULL_HANDLE);
-        sampler = VK_NULL_HANDLE;
-    }
-    if (imageView != VK_NULL_HANDLE) {
-        vkDestroyImageView(VulkanCore::Device, imageView, VK_NULL_HANDLE);
-        imageView = VK_NULL_HANDLE;
-    }
-    if (image != VK_NULL_HANDLE) {
-        vmaDestroyImage(VulkanCore::Allocator, image, allocation);
-        image = VK_NULL_HANDLE;
-        allocation = VK_NULL_HANDLE;
-    }
-}
-
-void Texture_t::UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint) {
-    VkDescriptorImageInfo imageInfo = {
-        .sampler = sampler,
-        .imageView = imageView,
-        .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+void UploadCubemapTexture(Texture_t &texture, VkBuffer stagingBuffer, VkDeviceSize imageSize) {
+    VkCommandBufferAllocateInfo allocationInfo = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = VulkanCore::CommandPool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1
     };
-    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        VkWriteDescriptorSet writeDescriptor = {
-            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet = textureDescriptor.set,
-            .dstBinding = bindingPoint,
-            .dstArrayElement = 0,
-            .descriptorCount = 1,
-            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .pImageInfo = &imageInfo
-        };
-        vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
-    }
+
+    VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
+    VULKAN_CREATE_ERROR(vkAllocateCommandBuffers(VulkanCore::Device, &allocationInfo, &commandBuffer), "Cannot create command buffer");
+
+    VkCommandBufferBeginInfo beginInfo = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
+    };
+    vkBeginCommandBuffer(commandBuffer, &beginInfo);
+
+    TransitionImageLayout(commandBuffer, texture.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 
+                                                        VK_PIPELINE_STAGE_2_NONE, VK_ACCESS_2_NONE,
+                                                        VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
+
+    CopyStagingBufferToCubemap(commandBuffer, stagingBuffer, texture.image, texture.width, texture.height, imageSize);
+
+    TransitionImageLayout(commandBuffer, texture.image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                                        VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT,
+                                                        VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+                        
+    VULKAN_CREATE_ERROR(vkEndCommandBuffer(commandBuffer), "Cannot record command buffer");
+
+    VkCommandBufferSubmitInfo commandSubmitInfo = {
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
+        .commandBuffer = commandBuffer
+    };
+    VkSubmitInfo2 submitInfo = {
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
+        .commandBufferInfoCount = 1,
+        .pCommandBufferInfos = &commandSubmitInfo
+    };
+    VULKAN_CREATE_ERROR(vkQueueSubmit2(VulkanCore::GraphicsQueue, 1, &submitInfo, VK_NULL_HANDLE), "Cannot submit texture upload");
+
+    // Not optimal but ig not that important here
+    vkQueueWaitIdle(VulkanCore::GraphicsQueue);
+
+    vkFreeCommandBuffers(VulkanCore::Device, VulkanCore::CommandPool, 1, &commandBuffer);
 }

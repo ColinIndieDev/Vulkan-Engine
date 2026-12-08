@@ -18,7 +18,9 @@ struct Texture_t {
     VkFormat format = VK_FORMAT_R8G8B8A8_SRGB;
 
     Texture_t() = default;
-    Texture_t(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode);
     void Destroy();
     void UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint);
 };
+
+Texture_t CreateTexture(const std::string &path, VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode);
+Texture_t CreateCubemapTexture(const std::string paths[6], VkFilter filter, VkSamplerMipmapMode mipmapMode, VkSamplerAddressMode mode);
