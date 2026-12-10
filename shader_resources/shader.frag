@@ -16,9 +16,9 @@ struct directional_light_t {
 };
 
 layout (push_constant, std430) uniform push_constants {
-    layout (offset = 144) vec4 color;
-    layout (offset = 160) vec3 view_pos;
-    layout (offset = 176) directional_light_t dir_light;
+    layout (offset = 176) vec4 color;
+    layout (offset = 192) vec3 view_pos;
+    layout (offset = 208) directional_light_t dir_light;
 } pc;
 
 void main() {

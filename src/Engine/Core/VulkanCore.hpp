@@ -10,7 +10,7 @@
 
 #define MAX_FRAMES_IN_FLIGHT 2
 
-#define VULKAN_ERROR(s, ...) fprintf(stderr, s  " (" __FILE_NAME__ " %d)\n" __VA_OPT__(,) __VA_ARGS__ , __LINE__); \
+#define VULKAN_ERROR(s, ...) fprintf(stderr, "\x1b[31m" s " (" __FILE_NAME__ " %d)" "\x1b[0m" "\n" __VA_OPT__(,) __VA_ARGS__ , __LINE__); \
                         exit(-1);
 
 #define VULKAN_CREATE_ERROR(function, s) if (function != VK_SUCCESS) { VULKAN_ERROR(s) }

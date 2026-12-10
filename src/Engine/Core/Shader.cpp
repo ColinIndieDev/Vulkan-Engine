@@ -94,7 +94,7 @@ void Shader_t::Destroy() {
     fragmentShader.shader = NULL;
 }
 
-void Shader_t::Bind() {
+void Shader_t::Bind() const {
     VkShaderStageFlagBits stages[2] = { 
         VK_SHADER_STAGE_VERTEX_BIT, 
         VK_SHADER_STAGE_FRAGMENT_BIT 
@@ -107,7 +107,7 @@ void Shader_t::Bind() {
     vkCmdBindShadersEXT(VulkanCore::CurrentFrame->buffer, 2, stages, shaders);
 }
 
-void Shader_t::Unbind() {
+void Shader_t::Unbind() const {
     VkShaderStageFlagBits stages[2] = { 
         VK_SHADER_STAGE_VERTEX_BIT, 
         VK_SHADER_STAGE_FRAGMENT_BIT 

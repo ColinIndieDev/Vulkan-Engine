@@ -11,6 +11,7 @@
 #include <Core/Shader.hpp>
 #include <Core/VulkanEngine.hpp>
 #include <Textures/Texture.hpp>
+#include <Environment/Sun.hpp>
 
 float cubemapVertices[108] = {
     -1.0f,  1.0f, -1.0f,
@@ -110,6 +111,9 @@ struct Instance {
     glm::mat4 transform;
 };
 
+#define VERTEX_PUSH_CONSTANT_SIZE 176
+#define FRAGMENT_PUSH_CONSTANT_SIZE 80
+
 struct VertexShaderPushConstant {
     uint64_t vertexBufferAddress = 0;
     uint64_t instanceBufferAddress = 0;
@@ -129,7 +133,7 @@ struct DirectionalLight {
 struct FragmentShaderPushConstant {
     alignas(16) glm::vec4 color;
     alignas(16) glm::vec3 viewPos;
-    alignas(16) DirectionalLight directionalLight = DirectionalLight_t(glm::vec3(0), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f));
+    alignas(16) DirectionalLight directionalLight = DirectionalLight(glm::vec3(0), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f));
 };
 
 struct ShaderPushConstantCubemap {
@@ -194,8 +198,8 @@ int main(void) {
     };
 
     const std::vector<VkPushConstantRange> pushConstantRanges = {
-        { VK_SHADER_STAGE_VERTEX_BIT,   0,                                sizeof(VertexShaderPushConstant)   },
-        { VK_SHADER_STAGE_FRAGMENT_BIT, sizeof(VertexShaderPushConstant), sizeof(FragmentShaderPushConstant) }
+        { VK_SHADER_STAGE_VERTEX_BIT,   0,                         VERTEX_PUSH_CONSTANT_SIZE   },
+        { VK_SHADER_STAGE_FRAGMENT_BIT, VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE }
     };
 
     VulkanEngine::InitPipelineLayout  (pushConstantRanges, setLayouts);
@@ -206,6 +210,7 @@ int main(void) {
 
     Shader_t shader        = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", pushConstantRanges, setLayouts);
     Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
+    Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
 
     Texture_t textureArray = CreateTextureArray({
                                                     "assets/block_4k/dirt.png", 
@@ -235,6 +240,8 @@ int main(void) {
     for (auto &position : instancePositions) {
         position = glm::vec3(rand() % 1000, rand() % 1000, rand() % 1000);
     }
+
+    Sun::Init();
 
     bool firstTime = true;
     while (!Window::ShouldClose()) {
@@ -289,6 +296,22 @@ int main(void) {
         }
         VulkanEngine::FillInstanceBuffer(instances, sizeof(Instance), INSTANCES, instanceBuffer);
 
+        cubemapShader.Bind();
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_NONE);
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS_OR_EQUAL);
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        ShaderPushConstantCubemap constantsCubemap = {
+            .vertexBufferAddress = vertexBufferCubemap.address,
+            .projection = perspective,
+            .view = glm::mat4(glm::mat3(camera.GetViewMatrix()))
+        };
+        VulkanEngine::SubmitVertexShaderPushConstants(0, VERTEX_PUSH_CONSTANT_SIZE, &constantsCubemap);
+        VulkanEngine::Draw(36, 1);
+
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_BACK_BIT);
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS);
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
+
         shader.Bind();
         VertexShaderPushConstant vertexConstants = {
             .vertexBufferAddress = vertexBuffer.address,
@@ -299,23 +322,14 @@ int main(void) {
         FragmentShaderPushConstant fragmentConstants = {
             .color = glm::vec4(1),
             .viewPos = camera.pos,
-            .directionalLight = DirectionalLight(glm::vec3(-1, 0, 1), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f))
+            .directionalLight = DirectionalLight(glm::vec3(-0.06f, -0.3f, -0.5f), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f))
         };
-        VulkanEngine::SubmitVertexShaderPushConstants  (0,                                sizeof(VertexShaderPushConstant),   &vertexConstants);
-        VulkanEngine::SubmitFragmentShaderPushConstants(sizeof(VertexShaderPushConstant), sizeof(FragmentShaderPushConstant), &fragmentConstants);
+        VulkanEngine::SubmitVertexShaderPushConstants  (0,                         VERTEX_PUSH_CONSTANT_SIZE,   &vertexConstants);
+        VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentConstants);
         VulkanEngine::Draw(36, INSTANCES);
 
-        cubemapShader.Bind();
-        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_NONE);
-        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS_OR_EQUAL);
-        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
-        ShaderPushConstantCubemap constantsCubemap = {
-            .vertexBufferAddress = vertexBufferCubemap.address,
-            .projection = perspective,
-            .view = glm::mat4(glm::mat3(camera.GetViewMatrix()))
-        };
-        VulkanEngine::SubmitVertexShaderPushConstants(0, sizeof(VertexShaderPushConstant), &constantsCubemap);
-        VulkanEngine::Draw(36, 1);
+
+        Sun::Draw(sunShader, camera, perspective, glm::vec3(-0.06f, -0.3f, -0.5f), glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
 
         VulkanEngine::End();
         Window::End();
@@ -336,6 +350,8 @@ int main(void) {
 
     shader.Destroy();
     cubemapShader.Destroy();
+
+    Sun::Destroy();
 
     VulkanEngine::Destroy();
     Window::Destroy();

@@ -20,6 +20,6 @@ struct Camera3D {
 
     Camera3D(const glm::vec3 &pos, float fov, float sensitivity);
 
-    glm::mat4 GetViewMatrix();
+    glm::mat4 GetViewMatrix() const;
 };
 

@@ -25,6 +25,6 @@ struct Shader_t {
              const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorLayouts);
     void Destroy();
 
-    void Bind();
-    void Unbind();
+    void Bind() const;
+    void Unbind() const;
 };
