@@ -22,8 +22,8 @@ namespace VulkanEngine {
         VulkanCore::CreateCommandBuffers();
     }
 
-    void InitPipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
-        VulkanCore::CreatePipelineLayout(shaderPushConstantsSize, descriptorSetLayouts);
+    void InitPipelineLayout(const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
+        VulkanCore::CreatePipelineLayout(pushConstantRanges, descriptorSetLayouts);
     }
 
     void Destroy() {
@@ -166,6 +166,10 @@ namespace VulkanEngine {
 
     void SubmitShaderPushConstants(uint32_t offset, uint32_t size, void *constants) {
         vkCmdPushConstants(VulkanCore::CurrentFrame->buffer, VulkanCore::PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, offset, size, constants);
+    }
+
+    void Draw(uint32_t vertexCount, uint32_t instanceCount) {
+        vkCmdDraw(VulkanCore::CurrentFrame->buffer, vertexCount, instanceCount, 0, 0);
     }
 
     void Begin(glm::vec4 clearColor) {
@@ -362,6 +366,9 @@ namespace VulkanEngine {
         vkCmdSetColorWriteMaskEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &colorWriteMask);
         VkBool32 blendEnabled = VK_TRUE;
         vkCmdSetColorBlendEnableEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &blendEnabled);
+
+        // Prevent validation error because of vertex layout (since we do vertex pulling)
+        vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 0, VK_NULL_HANDLE, 0, VK_NULL_HANDLE);
     }
 
     void End() {

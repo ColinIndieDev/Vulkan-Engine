@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "VulkanEngine.hpp"
+#include "VulkanCore.hpp"
 
 #include <volk.h>
 #include <shaderc/shaderc.h>
@@ -37,7 +37,7 @@ const char *ReadFile(const char *path) {
     return buffer;
 }
 
-ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits stage, shaderc_shader_kind kind, VkPushConstantRange *pushConstantRange, 
+ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits stage, shaderc_shader_kind kind, const std::vector<VkPushConstantRange> &pushConstantRanges, 
                                const std::vector<VkDescriptorSetLayout> &descriptorLayouts) {
     const char *src = ReadFile(path.c_str());
     if (!src) {
@@ -70,8 +70,8 @@ ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits st
         .pName = "main",
         .setLayoutCount = (uint32_t)descriptorLayouts.size(),
         .pSetLayouts = descriptorLayouts.data(),
-        .pushConstantRangeCount = 1,
-        .pPushConstantRanges = pushConstantRange,
+        .pushConstantRangeCount = (uint32_t)pushConstantRanges.size(),
+        .pPushConstantRanges = &pushConstantRanges[0],
     };
     VULKAN_CREATE_ERROR(vkCreateShadersEXT(VulkanCore::Device, 1, &shaderCreateInfo, NULL, &shader), "Cannot create shader module");
 
@@ -81,13 +81,10 @@ ShaderModule_t::ShaderModule_t(const std::string &path, VkShaderStageFlagBits st
     delete[] src;
 }
 
-Shader_t::Shader_t(const std::string &vertexPath, const std::string &fragmentPath, size_t pushConstantSize, const std::vector<VkDescriptorSetLayout> &descriptorLayouts) {
-    pushConstantRange.stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
-    pushConstantRange.offset = 0;
-    pushConstantRange.size = pushConstantSize;
-
-    vertexShader = ShaderModule_t(vertexPath, VK_SHADER_STAGE_VERTEX_BIT, shaderc_vertex_shader, &pushConstantRange, descriptorLayouts);
-    fragmentShader = ShaderModule_t(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, &pushConstantRange, descriptorLayouts);
+Shader_t::Shader_t(const std::string &vertexPath, const std::string &fragmentPath, 
+                   const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorLayouts) {
+    vertexShader = ShaderModule_t(vertexPath, VK_SHADER_STAGE_VERTEX_BIT, shaderc_vertex_shader, pushConstantRanges, descriptorLayouts);
+    fragmentShader = ShaderModule_t(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, pushConstantRanges, descriptorLayouts);
 }
 
 void Shader_t::Destroy() {

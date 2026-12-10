@@ -1,16 +1,38 @@
 #version 450
-layout (location = 0) out vec4 fragColor;
+layout (location = 0) out vec4 out_color;
 
-layout (location = 0) in vec2 texCoords;
-layout (location = 1) in flat int textureID;
+layout (location = 0) in vec2 in_uv;
+layout (location = 1) in flat int in_sampler_idx;
+layout (location = 2) in vec3 in_frag_pos;
+layout (location = 3) in vec3 in_normal;
 
-layout(set = 0, binding = 0) uniform sampler2D image;
-layout(set = 0, binding = 1) uniform sampler2D image2;
+layout (set = 0, binding = 0) uniform sampler2DArray u_samplers;
+
+struct directional_light_t {
+    vec3 dir;
+    vec3 ambient;
+    vec3 diff;
+    vec3 spec;
+};
+
+layout (push_constant, std430) uniform push_constants {
+    layout (offset = 144) vec4 color;
+    layout (offset = 160) vec3 view_pos;
+    layout (offset = 176) directional_light_t dir_light;
+} pc;
 
 void main() {
-    if (textureID == 0) {
-        fragColor = texture(image, texCoords);
-    } else {
-        fragColor = texture(image2, texCoords);
-    }
+    vec4 color = texture(u_samplers, vec3(in_uv, in_sampler_idx)) * pc.color;
+    vec3 ambient = pc.dir_light.ambient * vec3(color);
+    vec3 light_dir = normalize(-pc.dir_light.dir);
+    vec3 normal = normalize(in_normal);
+    float diff = max(dot(normal, light_dir), 0.0);
+    vec3 diffuse = pc.dir_light.diff * diff * vec3(color);
+    vec3 view_dir = normalize(pc.view_pos - in_frag_pos);
+    vec3 reflect_dir = reflect(-light_dir, normal);
+    vec3 halfway_dir = normalize(light_dir + view_dir);
+    float spec = pow(max(dot(normal, halfway_dir), 0.0), 256.0);
+    vec3 specular = pc.dir_light.spec * spec;
+
+    out_color = vec4(ambient + diffuse + specular, color.a);
 }

@@ -4,7 +4,7 @@
 
 #include <glm/glm.hpp>
 
-#include <Buffers.hpp>
+#include <Buffers/Buffers.hpp>
 
 namespace VulkanEngine {
     inline bool RequireSwapchainRecreate = false;
@@ -13,7 +13,7 @@ namespace VulkanEngine {
     inline VkDescriptorPool DescriptorPool = VK_NULL_HANDLE;
 
     void Init(uint32_t vkVersion);
-    void InitPipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
+    void InitPipelineLayout(const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
     void Destroy();
 
     void CreateDescriptorPool(uint32_t descriptorCount, uint32_t maximumDescriptorSets);
@@ -24,6 +24,8 @@ namespace VulkanEngine {
     void SubmitVertexShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
     void SubmitFragmentShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
     void SubmitShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
+
+    void Draw(uint32_t vertexCount, uint32_t instanceCount);
 
     void Begin(glm::vec4 clearColor);
     void End();

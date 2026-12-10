@@ -46,12 +46,15 @@ FetchContent_MakeAvailable(stb)
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
-    src/Engine/Camera3D.cpp
-    src/Engine/Shader.cpp
-    src/Engine/Texture.cpp
-    src/Engine/VulkanCore.cpp
-    src/Engine/VulkanEngine.cpp
-    src/Engine/Window.cpp
+    src/Buffers/AllocatedBuffer.cpp
+    src/Buffers/Buffers.cpp
+    src/Engine/Core/Camera3D.cpp
+    src/Engine/Core/Shader.cpp
+    src/Engine/Core/VulkanCore.cpp
+    src/Engine/Core/VulkanEngine.cpp
+    src/Engine/Core/Window.cpp
+    src/Engine/Textures/Texture.cpp
+    src/Engine/Textures/TextureDescriptor.cpp
 )
 
 target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/Engine)

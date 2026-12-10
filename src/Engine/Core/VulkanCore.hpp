@@ -66,7 +66,7 @@ namespace VulkanCore {
     void CreateSurface(GLFWwindow *window);
     void CreateDevice();
     void CreateSwapchain(uint32_t width, uint32_t height, bool vsync);
-    void CreatePipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
+    void CreatePipelineLayout(const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
     void CreateSyncResources();
     void CreateCommandBuffers();
     

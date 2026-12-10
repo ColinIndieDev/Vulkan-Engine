@@ -349,21 +349,13 @@ namespace VulkanCore {
         }
     }
 
-    void CreatePipelineLayout(uint32_t shaderPushConstantsSize, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
-        if (shaderPushConstantsSize == 0 || descriptorSetLayouts.size() == 0) {
-            return;
-        }
-        VkPushConstantRange pushConstantRange = {
-            .stageFlags = VK_SHADER_STAGE_VERTEX_BIT,
-            .offset = 0,
-            .size = shaderPushConstantsSize
-        };
+    void CreatePipelineLayout(const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts) {
         VkPipelineLayoutCreateInfo pipelineLayoutCreateInfo = {
             .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
             .setLayoutCount = (uint32_t)descriptorSetLayouts.size(),
             .pSetLayouts = descriptorSetLayouts.data(),
-            .pushConstantRangeCount = 1,
-            .pPushConstantRanges = &pushConstantRange
+            .pushConstantRangeCount = (uint32_t)pushConstantRanges.size(),
+            .pPushConstantRanges = &pushConstantRanges[0]
         };
         VULKAN_CREATE_ERROR(vkCreatePipelineLayout(Device, &pipelineLayoutCreateInfo, NULL, &PipelineLayout), "Cannot create pipeline layout");
     }

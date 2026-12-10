@@ -1,32 +1,22 @@
-#pragma once
+#include "TextureDescriptor.hpp"
 
-#include <volk.h>
-#include <vulkan/vulkan_core.h>
+TextureDescriptor_t::TextureDescriptor_t(VkDescriptorSetLayout *textureLayouts) {
+    VkDescriptorSetAllocateInfo setAllocateInfo = {
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .descriptorPool = VulkanEngine::DescriptorPool,
+        .descriptorSetCount = 1,
+        .pSetLayouts = textureLayouts
+    };
+    VULKAN_CREATE_ERROR(vkAllocateDescriptorSets(VulkanCore::Device, &setAllocateInfo, &set), "Cannot create descriptor set");
+}
 
-#include "VulkanCore.hpp"
-#include "VulkanEngine.hpp"
-
-struct TextureDescriptor_t {
-    VkDescriptorSet set = VK_NULL_HANDLE;
-
-    TextureDescriptor_t(VkDescriptorSetLayout *textureLayouts) {
-        VkDescriptorSetAllocateInfo setAllocateInfo = {
-            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
-            .descriptorPool = VulkanEngine::DescriptorPool,
-            .descriptorSetCount = 1,
-            .pSetLayouts = textureLayouts
-        };
-        VULKAN_CREATE_ERROR(vkAllocateDescriptorSets(VulkanCore::Device, &setAllocateInfo, &set), "Cannot create descriptor set");
-    }
-
-    void Destroy() {
-        if (!set) return;
-        vkFreeDescriptorSets(VulkanCore::Device, VulkanEngine::DescriptorPool, 1, &set);
-    }
-};
+void TextureDescriptor_t::Destroy() {
+    if (!set) return;
+    vkFreeDescriptorSets(VulkanCore::Device, VulkanEngine::DescriptorPool, 1, &set);
+}
 
 namespace TextureDescriptor {
-    inline VkDescriptorSetLayout CreateSetLayout(uint32_t totalBindingPoints) {
+    VkDescriptorSetLayout CreateSetLayout(uint32_t totalBindingPoints) {
         VkDescriptorSetLayoutBinding bindings[totalBindingPoints];
         for (int i = 0; i < totalBindingPoints; ++i) {
             bindings[i] = {
@@ -49,7 +39,7 @@ namespace TextureDescriptor {
         return setLayout;
     }
 
-    inline void Bind(const std::vector<TextureDescriptor_t> &descriptors) {
+    void Bind(const std::vector<TextureDescriptor_t> &descriptors) {
         VkDescriptorSet sets[descriptors.size()];
         for (int i = 0; i < descriptors.size(); ++i) {
             sets[i] = descriptors[i].set;
@@ -58,4 +48,3 @@ namespace TextureDescriptor {
                                 sets, 0, VK_NULL_HANDLE);
     }
 }
-
