@@ -5,11 +5,6 @@
 #include <Buffers/Buffers.hpp>
 
 namespace Sun {
-    inline VertexBuffer_t VertexBuffer;
-
-    void Init();
-    void Destroy();
-
     // IMPORTANT! Vertex Push Constant = 176 bytes and Fragment Push Constant = 16 (ensure push constant range is big enough)
     // Also passed shader gets automatically bound
     // After drawing, the blend equation is set to default (ONE_MINUS_SRC_ALPHA) and no shader bound (0)

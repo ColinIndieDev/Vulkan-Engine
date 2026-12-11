@@ -80,7 +80,7 @@ namespace VulkanCore {
         vkGetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &formatCount, formats);
         bool formatFound = false;
         for (int i = 0; i < formatCount; ++i) {
-            if (formats[i].format == VK_FORMAT_B8G8R8A8_SRGB || formats[i].format == VK_FORMAT_R8G8B8A8_SRGB || formats[i].format == VK_FORMAT_B8G8R8_SRGB) {
+            if (formats[i].format == VK_FORMAT_B8G8R8A8_UNORM || formats[i].format == VK_FORMAT_R8G8B8A8_UNORM || formats[i].format == VK_FORMAT_B8G8R8_UNORM) {
                 Swapchain.format = formats[i].format;
                 formatFound = true;
                 break;
@@ -160,7 +160,7 @@ namespace VulkanCore {
         };
         vkGetPhysicalDeviceFeatures2(PhysicalDevice, &supportedFeatures);
 
-        if (!supportedFeatures13.dynamicRendering || !supportedFeatures13.synchronization2 ||
+        if (!supportedFeatures13.dynamicRendering || !supportedFeatures13.synchronization2 || !supportedFeatures13.shaderDemoteToHelperInvocation ||
             !supportedFeatures12.timelineSemaphore || !supportedFeatures12.scalarBlockLayout || !supportedFeatures12.bufferDeviceAddress || 
             !supportedShaderObjectFeatures.shaderObject) {
             VULKAN_ERROR("Physical device does not meet feature requirements");
@@ -179,6 +179,7 @@ namespace VulkanCore {
         VkPhysicalDeviceVulkan13Features features13 = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
             .pNext = &features14,
+            .shaderDemoteToHelperInvocation = VK_TRUE,
             .synchronization2 = VK_TRUE,
             .dynamicRendering = VK_TRUE
         };

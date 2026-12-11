@@ -43,6 +43,14 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
+# ImGui
+FetchContent_Declare(
+    imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.93.1
+)
+FetchContent_MakeAvailable(imgui)
+
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
@@ -53,14 +61,34 @@ add_executable(${CMAKE_PROJECT_NAME}
     src/Engine/Core/VulkanCore.cpp
     src/Engine/Core/VulkanEngine.cpp
     src/Engine/Core/Window.cpp
+    src/Engine/Environment/Skybox.cpp
     src/Engine/Environment/Sun.cpp
     src/Engine/Textures/Texture.cpp
     src/Engine/Textures/TextureDescriptor.cpp
 )
 
+add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/imgui_demo.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_vulkan.cpp
+)
+
+target_include_directories(imgui PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends
+)
+
+target_include_directories(imgui PRIVATE ${volk_SOURCE_DIR})
+target_link_libraries(imgui PUBLIC glfw Vulkan::Vulkan)
+
 target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/Engine)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE VK_NO_PROTOTYPES)
+target_compile_definitions(imgui PRIVATE IMGUI_IMPL_VULKAN_USE_VOLK)
 
 set(THREADS_PREFER_PTHREAD_FLAG TRUE)
 find_package(Threads REQUIRED)
@@ -71,4 +99,4 @@ pkg_check_modules(SHADERC REQUIRED shaderc)
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${SHADERC_INCLUDE_DIRS})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${stb_SOURCE_DIR})
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Threads::Threads Vulkan::Vulkan glfw ${SHADERC_LIBRARIES} volk VulkanMemoryAllocator)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Threads::Threads Vulkan::Vulkan imgui glfw ${SHADERC_LIBRARIES} volk VulkanMemoryAllocator)

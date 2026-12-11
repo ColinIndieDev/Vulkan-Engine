@@ -7,6 +7,11 @@ layout (push_constant, std430) uniform push_constants {
     layout (offset = 176) vec4 color;
 } pc;
 
+// from texture srgb to swapchain image unorm
+vec3 to_srgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
 void main() {
     float d     = length(in_uv - 0.5) * 2.0;
     float glow  = smoothstep(1.0, 0.0, d);
@@ -15,5 +20,5 @@ void main() {
     float alpha = glow;
 
     if (alpha < 0.01) discard;
-    out_color = vec4(color, alpha);
+    out_color = vec4(to_srgb(color), alpha);
 }

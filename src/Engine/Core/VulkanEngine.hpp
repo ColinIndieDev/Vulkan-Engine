@@ -25,6 +25,11 @@ namespace VulkanEngine {
     void SubmitFragmentShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
     void SubmitShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
 
+    void DepthMask(uint32_t enable);
+    void DepthFunc(VkCompareOp func);
+    void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
+    void CullMode(uint32_t mode);
+
     void Draw(uint32_t vertexCount, uint32_t instanceCount);
 
     void Begin(glm::vec4 clearColor);

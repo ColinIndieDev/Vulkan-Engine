@@ -33,6 +33,29 @@ void FlipImageHorizontal(uint8_t *pixels, int width, int height, int channels) {
     }
 }
 
+void RotateRGBA90CW(const uint8_t *in, uint8_t *out, int w, int h) {
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            int outX = h - 1 - y;
+            int outY = x;
+            const uint8_t *src = in + ((y * w + x) * 4);
+            uint8_t *dst = out + ((outY * h + outX) * 4);
+            memcpy(dst, src, 4);
+        }
+    }
+}
+
+uint8_t *RotateFace90CW(uint8_t *srcPixels, int width, int height) {
+    size_t byteSize = static_cast<size_t>(width) * height * 4;
+    uint8_t *rotated = static_cast<uint8_t *>(malloc(byteSize));
+    if (!rotated) {
+        VULKAN_ERROR("Cannot allocate rotated cubemap face buffer");
+    }
+    RotateRGBA90CW(srcPixels, rotated, width, height);
+    stbi_image_free(srcPixels);
+    return rotated;
+}
+
 #pragma region Texture
 Texture_t CreateTexture(const std::string &path, VkFilter filter, VkSamplerAddressMode mode) {
     Texture_t texture;
@@ -169,7 +192,14 @@ Texture_t CreateCubemapTexture(const std::string paths[6], VkFilter filter, VkSa
     for (int i = 0; i < 6; ++i) {
         int w = 0, h = 0;
         facePixels[i] = stbi_load(paths[i].c_str(), &w, &h, &channels, STBI_rgb_alpha);
-        FlipImageHorizontal(facePixels[i], w, h, channels);
+        if (i == 2) {
+            facePixels[i] = RotateFace90CW(facePixels[i], w, h);
+        } else if (i == 3) {
+            for (int r = 0; r < 3; ++r) {
+                facePixels[i] = RotateFace90CW(facePixels[i], w, h);
+            }
+        }
+        FlipImageHorizontal(facePixels[i], w, h, STBI_rgb_alpha);
         if (!facePixels[i]) {
             stbi_image_free(facePixels[i]);
             VULKAN_ERROR("Cannot load image at \'%s\'", paths[i].c_str());
@@ -276,7 +306,7 @@ Texture_t CreateTextureArray(const std::vector<std::string> &paths, VkFilter fil
     for (int i = 0; i < paths.size(); ++i) {
         int w = 0, h = 0;
         facePixels[i] = stbi_load(paths[i].c_str(), &w, &h, &channels, STBI_rgb_alpha);
-        FlipImageHorizontal(facePixels[i], w, h, channels);
+        FlipImageHorizontal(facePixels[i], w, h, STBI_rgb_alpha);
         if (!facePixels[i]) {
             stbi_image_free(facePixels[i]);
             VULKAN_ERROR("Cannot load image at \'%s\'", paths[i].c_str());

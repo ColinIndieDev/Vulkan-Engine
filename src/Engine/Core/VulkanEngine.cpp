@@ -168,6 +168,30 @@ namespace VulkanEngine {
         vkCmdPushConstants(VulkanCore::CurrentFrame->buffer, VulkanCore::PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, offset, size, constants);
     }
 
+    void DepthMask(uint32_t enable) {
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, enable);
+    }
+
+    void DepthFunc(VkCompareOp func) {
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, func);
+    }
+
+    void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor) {
+        VkColorBlendEquationEXT blendEquation = {
+            .srcColorBlendFactor = srcFactor,
+            .dstColorBlendFactor = dstFactor,
+            .colorBlendOp = VK_BLEND_OP_ADD,
+            .srcAlphaBlendFactor = srcFactor,
+            .dstAlphaBlendFactor = dstFactor,
+            .alphaBlendOp = VK_BLEND_OP_ADD
+        };
+        vkCmdSetColorBlendEquationEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &blendEquation);
+    }
+
+    void CullMode(uint32_t mode) {
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, mode);
+    }
+
     void Draw(uint32_t vertexCount, uint32_t instanceCount) {
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, vertexCount, instanceCount, 0, 0);
     }

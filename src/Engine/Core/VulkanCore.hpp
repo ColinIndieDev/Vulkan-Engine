@@ -19,7 +19,7 @@ struct Swapchain_t {
     VkSwapchainKHR handle = NULL;
     VkImage *images = NULL;
     VkImageView *imageViews = NULL;
-    VkFormat format = VK_FORMAT_B8G8R8_SRGB;
+    VkFormat format = VK_FORMAT_B8G8R8_UNORM;
     uint32_t width = 0, height = 0;
 };
 

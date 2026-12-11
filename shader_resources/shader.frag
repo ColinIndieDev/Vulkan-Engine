@@ -21,6 +21,11 @@ layout (push_constant, std430) uniform push_constants {
     layout (offset = 208) directional_light_t dir_light;
 } pc;
 
+// from texture srgb to swapchain image unorm
+vec3 to_srgb(vec3 c) {
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
+
 void main() {
     vec4 color = texture(u_samplers, vec3(in_uv, in_sampler_idx)) * pc.color;
     vec3 ambient = pc.dir_light.ambient * vec3(color);
@@ -34,5 +39,6 @@ void main() {
     float spec = pow(max(dot(normal, halfway_dir), 0.0), 256.0);
     vec3 specular = pc.dir_light.spec * spec;
 
-    out_color = vec4(ambient + diffuse + specular, color.a);
+    vec3 result = ambient + diffuse + specular;
+    out_color = vec4(to_srgb(result), color.a);
 }
