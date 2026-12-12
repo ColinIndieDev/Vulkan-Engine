@@ -20,6 +20,7 @@ namespace VulkanEngine {
 
     void FillVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, VertexBuffer_t &vertexBuffer);
     void FillInstanceBuffer(void *instances, uint32_t memberSize, uint32_t size, InstanceBuffer_t &instanceBuffer);
+    void FillIndexBuffer(void *indices, uint32_t memberSize, uint32_t size, IndexBuffer_t &indexBuffer);
 
     void SubmitVertexShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
     void SubmitFragmentShaderPushConstants(uint32_t offset, uint32_t size, void *constants);

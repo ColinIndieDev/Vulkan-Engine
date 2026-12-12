@@ -17,6 +17,7 @@ void Skybox_t::Draw(const Shader_t &shader, const Camera3D &camera, const glm::m
     struct Vspc {
         glm::mat4 projection = glm::mat4(1);
         glm::mat4 view = glm::mat4(1);
+        alignas(16) float time;
     };
 
     shader.Bind();
@@ -26,7 +27,8 @@ void Skybox_t::Draw(const Shader_t &shader, const Camera3D &camera, const glm::m
 
     Vspc vertexPushConstant = {
         .projection = projection,
-        .view = glm::mat4(glm::mat3(camera.GetViewMatrix()))
+        .view = glm::mat4(glm::mat3(camera.GetViewMatrix())),
+        .time = (float)glfwGetTime()
     };
     VulkanEngine::SubmitVertexShaderPushConstants(0, vertexPushConstantSize, &vertexPushConstant);
     VulkanEngine::Draw(36, 1);

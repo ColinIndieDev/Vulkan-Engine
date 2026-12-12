@@ -13,7 +13,7 @@ layout (push_constant) uniform push_constants {
 } pc;
 
 #define SUN_DISTANCE 500.0
-#define SUN_SIZE     500.0
+#define SUN_SIZE     250.0
 
 const vec2 vertices[6] = vec2[6](
     vec2(-0.5f, -0.5f),

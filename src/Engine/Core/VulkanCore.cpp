@@ -80,7 +80,7 @@ namespace VulkanCore {
         vkGetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &formatCount, formats);
         bool formatFound = false;
         for (int i = 0; i < formatCount; ++i) {
-            if (formats[i].format == VK_FORMAT_B8G8R8A8_UNORM || formats[i].format == VK_FORMAT_R8G8B8A8_UNORM || formats[i].format == VK_FORMAT_B8G8R8_UNORM) {
+            if (formats[i].format == VK_FORMAT_R8G8B8A8_UNORM || formats[i].format == VK_FORMAT_R8G8B8_UNORM) {
                 Swapchain.format = formats[i].format;
                 formatFound = true;
                 break;

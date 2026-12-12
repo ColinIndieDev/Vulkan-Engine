@@ -1,3 +1,4 @@
+#include "Objects/Model.hpp"
 #include <ctime>
 
 #include <volk.h>
@@ -73,10 +74,10 @@ struct Instance {
 #define FRAGMENT_PUSH_CONSTANT_SIZE 80
 
 struct DirectionalLight {
-    glm::vec3 direction = glm::vec3(0);
-    glm::vec3 ambient = glm::vec3(0);
-    glm::vec3 diffuse = glm::vec3(0);
-    glm::vec3 specular = glm::vec3(0);
+    alignas(16) glm::vec3 direction = glm::vec3(0);
+    alignas(16) glm::vec3 ambient = glm::vec3(0);
+    alignas(16) glm::vec3 diffuse = glm::vec3(0);
+    alignas(16) glm::vec3 specular = glm::vec3(0);
     DirectionalLight(const glm::vec3 &direction, const glm::vec3 &ambient, const glm::vec3 &diffuse, const glm::vec3 &specular) 
         : direction(direction), ambient(ambient), diffuse(diffuse), specular(specular) {}
 };
@@ -89,6 +90,20 @@ struct VertexShaderPushConstant {
 };
 
 struct FragmentShaderPushConstant {
+    alignas(16) glm::vec4 color;
+    alignas(16) glm::vec3 viewPos;
+    alignas(16) DirectionalLight directionalLight = DirectionalLight(glm::vec3(0), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f));
+};
+
+struct VertexShaderPushConstantModel {
+    uint64_t vertexBufferAddress = 0;
+    uint64_t indexBufferAddress = 0;
+    uint64_t instanceBufferAddress = 0;
+    alignas(16) glm::mat4 projection;
+    alignas(16) glm::mat4 view;
+};
+
+struct FragmentShaderPushConstantModel {
     alignas(16) glm::vec4 color;
     alignas(16) glm::vec3 viewPos;
     alignas(16) DirectionalLight directionalLight = DirectionalLight(glm::vec3(0), glm::vec3(0.1f), glm::vec3(0.8f), glm::vec3(0.9f));
@@ -151,6 +166,16 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     }
 }
 
+float srgbToLinear(float c) {
+    return (c <= 0.04045f) ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
+}
+
+void toLinear(glm::vec3 &c) {
+    c.r = srgbToLinear(c.r);
+    c.g = srgbToLinear(c.g);
+    c.b = srgbToLinear(c.b);
+}
+
 #define INSTANCES 10000
 
 int main(void) {
@@ -165,9 +190,11 @@ int main(void) {
 
     VkDescriptorSetLayout textureSet0Layout = TextureDescriptor::CreateSetLayout(1);
     VkDescriptorSetLayout textureSet1Layout = TextureDescriptor::CreateSetLayout(1);
+    VkDescriptorSetLayout textureSet2Layout = TextureDescriptor::CreateSetLayout(30);
     const std::vector<VkDescriptorSetLayout> setLayouts = { 
         textureSet0Layout, 
-        textureSet1Layout 
+        textureSet1Layout, 
+        textureSet2Layout
     };
 
     const std::vector<VkPushConstantRange> pushConstantRanges = {
@@ -176,17 +203,19 @@ int main(void) {
     };
 
     VulkanEngine::InitPipelineLayout  (pushConstantRanges, setLayouts);
-    VulkanEngine::CreateDescriptorPool(100, 2);
+    VulkanEngine::CreateDescriptorPool(100, 33);
 
     VEImGui::InitDescriptorReqs();
     VEImGui::Init(VK_API_VERSION_1_4);
 
     TextureDescriptor_t textureDescriptor0 = TextureDescriptor_t(&textureSet0Layout);
     TextureDescriptor_t textureDescriptor1 = TextureDescriptor_t(&textureSet1Layout);
+    TextureDescriptor_t textureDescriptor2 = TextureDescriptor_t(&textureSet2Layout);
 
     Shader_t shader        = Shader_t("shader_resources/shader.vert", "shader_resources/shader.frag", pushConstantRanges, setLayouts);
     Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
     Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
+    Shader_t modelShader   = Shader_t("shader_resources/modelShader.vert", "shader_resources/modelShader.frag", pushConstantRanges, setLayouts);
 
     Texture_t textureArray = CreateTextureArray({
                                                     "assets/block_4k/dirt.png", 
@@ -197,27 +226,36 @@ int main(void) {
                                                 }, VK_FILTER_NEAREST, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     textureArray.UpdateDescriptor(textureDescriptor0, 0);
 
-
-    VertexBuffer_t   vertexBuffer;
-    InstanceBuffer_t instanceBuffer;
+    // VertexBuffer_t   vertexBuffer;
+    // InstanceBuffer_t instanceBuffer;
+    InstanceBuffer_t instanceBufferModel;
 
     Skybox_t skybox = Skybox_t((const std::string[]){
-            "assets/TropicalSunnyDay/TropicalSunnyDayFront2048.png",
-            "assets/TropicalSunnyDay/TropicalSunnyDayBack2048.png",
-            "assets/TropicalSunnyDay/TropicalSunnyDayUp2048.png",
-            "assets/TropicalSunnyDay/TropicalSunnyDayDown2048.png",
-            "assets/TropicalSunnyDay/TropicalSunnyDayLeft2048.png",
-            "assets/TropicalSunnyDay/TropicalSunnyDayRight2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterFront2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterBack2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterUp2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterDown2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterLeft2048.png",
+            "assets/ThickCloudsWater/ThickCloudsWaterRight2048.png",
                                }, VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
     skybox.UpdateDescriptor(textureDescriptor1, 0);
 
+    Model model = Model("assets/model/scene.gltf");
+    model.UpdateDescriptor(textureDescriptor2, 0);
+
+    /*
     Instance instances[INSTANCES];    
     glm::vec3 instancePositions[INSTANCES];
     for (auto &position : instancePositions) {
         position = glm::vec3(rand() % 1000, rand() % 1000, rand() % 1000);
     }
+    */
+    Instance instance;
 
     glm::vec3 lightDirection = glm::vec3(-0.06f, -0.3f, -0.5f);
+    glm::vec3 ambient = glm::vec3(0.1f);
+    glm::vec3 diffuse = glm::vec3(0.9f);
+    glm::vec3 specular = glm::vec3(0.9f);
 
     bool firstTime = true;
     while (!Window::ShouldClose()) {
@@ -228,7 +266,7 @@ int main(void) {
             Window::Close();
         }
 
-        float speed = 100.0f * Window::Dt;
+        float speed = 10.0f * Window::Dt;
         if (Window::GetKeyPressed(GLFW_KEY_W)) {
             camera.pos += speed * camera.front;
         }
@@ -248,6 +286,7 @@ int main(void) {
             camera.pos.y += speed;
         }
 
+        /*
         for (int i = 0; i < INSTANCES; ++i) {
             Instance &instance = instances[i];
             instance.transform = glm::mat4(1);
@@ -260,6 +299,9 @@ int main(void) {
             instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50 * 4), glm::vec3(0, 0, 1));
             instance.transform = glm::scale(instance.transform, glm::vec3(2.0f));
         }
+        */
+        instance.transform = glm::mat4(1);
+        instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
 
         ImGui_ImplVulkan_NewFrame();
         ImGui_ImplGlfw_NewFrame();
@@ -268,19 +310,23 @@ int main(void) {
         ImGui::Begin("Vulkan Engine");
         ImGui::Text("FPS: %d", Window::Fps);
         ImGui::SliderFloat3("Sunlight Direction", (float *)&lightDirection, -1.0f, 1.0f);
+        ImGui::ColorEdit3("Sunlight Ambient", (float *)&ambient, ImGuiColorEditFlags_DisplayRGB);
+        ImGui::ColorEdit3("Sunlight Diffuse", (float *)&diffuse, ImGuiColorEditFlags_DisplayRGB);
+        ImGui::ColorEdit3("Sunlight Specular", (float *)&specular, ImGuiColorEditFlags_DisplayRGB);
         ImGui::End();
 
         ImGui::Render();
 
         VulkanEngine::Begin(glm::vec4(0, 0, 0, 255));
 
-        TextureDescriptor::Bind({textureDescriptor0, textureDescriptor1});
+        TextureDescriptor::Bind({textureDescriptor0, textureDescriptor1, textureDescriptor2});
 
         if (firstTime) {
-            VulkanEngine::FillVertexBuffer(vertices, sizeof(float) * 8, 36, vertexBuffer);
+            // VulkanEngine::FillVertexBuffer(vertices, sizeof(float) * 8, 36, vertexBuffer);
             firstTime = false;
         }
-        VulkanEngine::FillInstanceBuffer(instances, sizeof(Instance), INSTANCES, instanceBuffer);
+        // VulkanEngine::FillInstanceBuffer(instances, sizeof(Instance), INSTANCES, instanceBuffer);
+        VulkanEngine::FillInstanceBuffer(&instance, sizeof(Instance), 1, instanceBufferModel);
 
         skybox.Draw(cubemapShader, camera, perspective, glm::vec3(0), glm::vec4(1), VERTEX_PUSH_CONSTANT_SIZE);
         Sun::Draw(sunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
@@ -302,6 +348,14 @@ int main(void) {
         VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentConstants);
         VulkanEngine::Draw(36, INSTANCES);
         */
+        modelShader.Bind();
+        FragmentShaderPushConstant fragmentConstants = {
+            .color = glm::vec4(1),
+            .viewPos = camera.pos,
+            .directionalLight = DirectionalLight(lightDirection, ambient, diffuse, specular)
+        };
+        VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentConstants);
+        model.Draw(modelShader, instanceBufferModel.address, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
 
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), VulkanCore::CurrentFrame->buffer);
 
@@ -311,17 +365,23 @@ int main(void) {
 
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSet0Layout, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSet1Layout, VK_NULL_HANDLE);
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSet2Layout, VK_NULL_HANDLE);
     textureDescriptor0.Destroy();
     textureDescriptor1.Destroy();
+    textureDescriptor2.Destroy();
     textureArray.Destroy();
-    skybox.Destroy();
 
-    vertexBuffer.Destroy();
-    instanceBuffer.Destroy();
+    skybox.Destroy();
+    model.Destroy();
+
+    // vertexBuffer.Destroy();
+    // instanceBuffer.Destroy();
+    instanceBufferModel.Destroy();
 
     shader.Destroy();
     cubemapShader.Destroy();
     sunShader.Destroy();
+    modelShader.Destroy();
 
     VEImGui::Destroy();
     VulkanEngine::Destroy();

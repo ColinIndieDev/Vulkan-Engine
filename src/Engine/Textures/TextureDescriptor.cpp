@@ -1,6 +1,8 @@
 #include "TextureDescriptor.hpp"
 
 TextureDescriptor_t::TextureDescriptor_t(VkDescriptorSetLayout *textureLayouts) {
+    if (!textureLayouts) return;
+
     VkDescriptorSetAllocateInfo setAllocateInfo = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool = VulkanEngine::DescriptorPool,

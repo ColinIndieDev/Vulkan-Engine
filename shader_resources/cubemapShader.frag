@@ -2,6 +2,8 @@
 layout (location = 0) out vec4 out_color;
 
 layout (location = 0) in vec3 in_uv;
+layout (location = 1) in float in_time;
+layout (location = 2) in vec3 in_frag_pos;
 
 layout(set = 1, binding = 0) uniform samplerCube u_skybox;
 
@@ -11,6 +13,13 @@ vec3 to_srgb(vec3 c) {
 }
 
 void main() {
-    vec4 sampled_color = texture(u_skybox, in_uv);
+    float c = cos(in_time * 0.005);
+    float s = sin(in_time * 0.005);
+    vec3 dir = vec3(
+        in_frag_pos.x * c - in_frag_pos.z * s,
+        in_frag_pos.y,
+        in_frag_pos.x * s + in_frag_pos.z * c
+    );
+    vec4 sampled_color = texture(u_skybox, dir);
     out_color = vec4(to_srgb(vec3(sampled_color)), sampled_color.a);
 }

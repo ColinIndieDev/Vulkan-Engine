@@ -156,6 +156,38 @@ namespace VulkanEngine {
         instanceBuffer.address = vkGetBufferDeviceAddress(VulkanCore::Device, &addressInfo);
     }
 
+    void FillIndexBuffer(void *indices, uint32_t memberSize, uint32_t size, IndexBuffer_t &indexBuffer) {
+        if (indexBuffer.buffer) {
+            vmaDestroyBuffer(VulkanCore::Allocator, indexBuffer.buffer, indexBuffer.allocation);
+        }
+        
+        VkDeviceSize bufferSize = memberSize * size;
+
+        VkBufferCreateInfo bufferCreateInfo = {
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .size = bufferSize,
+            .usage = VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+            .sharingMode = VK_SHARING_MODE_EXCLUSIVE
+        };
+
+        VmaAllocationCreateInfo allocationCreateInfo = {
+            .flags = VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT | VMA_ALLOCATION_CREATE_MAPPED_BIT,
+            .usage = VMA_MEMORY_USAGE_AUTO
+        };
+
+        VmaAllocationInfo allocationInfo;
+        VULKAN_CREATE_ERROR(vmaCreateBuffer(VulkanCore::Allocator, &bufferCreateInfo, &allocationCreateInfo, 
+                            &indexBuffer.buffer, &indexBuffer.allocation, &allocationInfo),
+                            "Failed to create instance buffer");
+
+        memcpy(allocationInfo.pMappedData, indices, bufferSize);
+        VkBufferDeviceAddressInfo addressInfo = {
+            .sType = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
+            .buffer = indexBuffer.buffer 
+        };
+        indexBuffer.address = vkGetBufferDeviceAddress(VulkanCore::Device, &addressInfo);
+    }
+
     void SubmitVertexShaderPushConstants(uint32_t offset, uint32_t size, void *constants) {
         vkCmdPushConstants(VulkanCore::CurrentFrame->buffer, VulkanCore::PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT, offset, size, constants);
     }

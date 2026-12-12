@@ -51,6 +51,22 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(imgui)
 
+# Assimp
+FetchContent_Declare(
+    assimp
+    GIT_REPOSITORY https://github.com/assimp/assimp.git
+    GIT_TAG master
+)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
+
+# Disable Minizip
+set(ASSIMP_BUILD_MINIZIP OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(assimp)
+
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
@@ -63,6 +79,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     src/Engine/Core/Window.cpp
     src/Engine/Environment/Skybox.cpp
     src/Engine/Environment/Sun.cpp
+    src/Engine/Objects/Model.cpp
     src/Engine/Textures/Texture.cpp
     src/Engine/Textures/TextureDescriptor.cpp
 )
@@ -99,4 +116,13 @@ pkg_check_modules(SHADERC REQUIRED shaderc)
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${SHADERC_INCLUDE_DIRS})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${stb_SOURCE_DIR})
-target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE Threads::Threads Vulkan::Vulkan imgui glfw ${SHADERC_LIBRARIES} volk VulkanMemoryAllocator)
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE 
+    Threads::Threads 
+    Vulkan::Vulkan 
+    imgui 
+    assimp
+    glfw 
+    ${SHADERC_LIBRARIES} 
+    volk 
+    VulkanMemoryAllocator
+)
