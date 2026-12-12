@@ -6,6 +6,8 @@
 layout (location = 0) out vec2 out_uv;
 layout (location = 1) out vec3 out_frag_pos;
 layout (location = 2) out vec3 out_normal;
+layout (location = 3) out flat uint out_sampler_idx;
+layout (location = 4) out flat uint out_model_type;
 
 struct vertex_t {
     vec3 pos;
@@ -14,7 +16,10 @@ struct vertex_t {
 };
 
 struct instance_t {
+    // Sampler idx must be first because of Model implementation after is custom data
+    uint sampler_idx;
     mat4 transform;
+    uint model_type;
 };
 
 layout (buffer_reference, std430, scalar) readonly buffer vertex_buf_ref {
@@ -41,4 +46,6 @@ void main() {
     out_uv = vertex.uv;
     out_frag_pos = vec3(pc.instanceb.instances[gl_InstanceIndex].transform * vec4(vertex.pos, 1.0));
     out_normal = mat3(pc.instanceb.instances[gl_InstanceIndex].transform) * vertex.normal;
+    out_sampler_idx = pc.instanceb.instances[gl_InstanceIndex].sampler_idx;//pc.diff_tex_idx;
+    out_model_type = pc.instanceb.instances[gl_InstanceIndex].model_type;
 }

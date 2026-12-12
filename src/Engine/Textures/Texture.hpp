@@ -20,6 +20,29 @@ struct Texture_t {
     Texture_t() = default;
     void Destroy();
     void UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint);
+
+    static void UpdateArrayDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint, const std::vector<Texture_t> &textures) {
+        VkDescriptorImageInfo imageInfos[textures.size()];
+        for (int i = 0; i < textures.size(); ++i) {
+            imageInfos[i] = {
+                .sampler = textures[i].sampler,
+                .imageView = textures[i].imageView,
+                .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+            };
+        }
+        for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+            VkWriteDescriptorSet writeDescriptor = {
+                .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+                .dstSet = textureDescriptor.set,
+                .dstBinding = bindingPoint,
+                .dstArrayElement = 0,
+                .descriptorCount = (uint32_t)textures.size(),
+                .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                .pImageInfo = imageInfos
+            };
+            vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+        }
+    }
 };
 
 Texture_t CreateTexture(const std::string &path, VkFilter filter, VkSamplerAddressMode mode);

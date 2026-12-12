@@ -5,7 +5,7 @@ layout (location = 0) in vec3 in_uv;
 layout (location = 1) in float in_time;
 layout (location = 2) in vec3 in_frag_pos;
 
-layout(set = 1, binding = 0) uniform samplerCube u_skybox;
+layout(set = 0, binding = 0) uniform samplerCube u_skybox;
 
 // from texture srgb to swapchain image unorm
 vec3 to_srgb(vec3 c) {

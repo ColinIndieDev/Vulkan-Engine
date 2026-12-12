@@ -224,12 +224,37 @@ namespace VulkanEngine {
         vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, mode);
     }
 
+    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
+            VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image) {
+        VkImageMemoryBarrier2 barrier = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
+            .srcStageMask = srcStage,
+            .srcAccessMask = srcAccess,
+            .dstStageMask = dstStage,
+            .dstAccessMask = dstAccess,
+            .oldLayout = oldLayout,
+            .newLayout = newLayout,
+            .image = image,
+            .subresourceRange = {
+                .aspectMask = aspect,
+                .levelCount = 1,
+                .layerCount = 1,
+            }
+        };
+
+        VkDependencyInfo dependencyInfo = {
+            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
+            .imageMemoryBarrierCount = 1,
+            .pImageMemoryBarriers = &barrier
+        };
+        vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &dependencyInfo);
+    }
+
     void Draw(uint32_t vertexCount, uint32_t instanceCount) {
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, vertexCount, instanceCount, 0, 0);
     }
 
     void Begin(glm::vec4 clearColor) {
-        // Update swapchain if resize
         if (RequireSwapchainRecreate) {
             vkDeviceWaitIdle(VulkanCore::Device);
             VulkanCore::DestroySwapchain();
@@ -237,7 +262,6 @@ namespace VulkanEngine {
             RequireSwapchainRecreate = false;
         }
 
-        // Update and get frame
         uint32_t frameIndex = VulkanCore::FrameCounter++ % MAX_FRAMES_IN_FLIGHT;
         VulkanCore::CurrentFrameIndex = ++VulkanCore::TimelineValue; 
         uint64_t waitForId = VulkanCore::CurrentFrameIndex - MAX_FRAMES_IN_FLIGHT;
@@ -269,55 +293,21 @@ namespace VulkanEngine {
             RequireSwapchainRecreate = true;
         }
 
-        // Begin recording
         VkCommandBufferBeginInfo commandBeginInfo = {
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
         };
         vkBeginCommandBuffer(VulkanCore::CurrentFrame->buffer, &commandBeginInfo);
 
-        // Image layout barriers
-        VkImageMemoryBarrier2 layoutBarriers[2] = {
-            {
-                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                .srcAccessMask = 0,
-                .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                .dstAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-                .newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                .image = VulkanCore::Swapchain.images[VulkanCore::CurrentImageIndex],
-                .subresourceRange = {
-                    .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                    .levelCount = 1,
-                    .layerCount = 1,
-                }
-            },
-            {
-                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-                .srcStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                .srcAccessMask = VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                .dstStageMask = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                .dstAccessMask = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT,
-                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-                .newLayout = VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
-                .image = VulkanCore::Depth.image,
-                .subresourceRange = {
-                    .aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT,
-                    .levelCount = 1,
-                    .layerCount = 1,
-                }
-            }
-        };
+        TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+                         VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                         0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 
+                         VK_IMAGE_ASPECT_COLOR_BIT, VulkanCore::Swapchain.images[VulkanCore::CurrentImageIndex]);
+        TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+                         VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                         VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 
+                         VK_IMAGE_ASPECT_DEPTH_BIT, VulkanCore::Depth.image);
 
-        VkDependencyInfo dependencyInfo = {
-            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-            .imageMemoryBarrierCount = 2,
-            .pImageMemoryBarriers = layoutBarriers
-        };
-        vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &dependencyInfo);
-
-        // Dynamic rendering
         VkRenderingAttachmentInfo colorAttachmentInfo = {
             .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
             .imageView = VulkanCore::Swapchain.imageViews[VulkanCore::CurrentImageIndex],
@@ -330,7 +320,6 @@ namespace VulkanEngine {
                 } 
             }
         };
-
         VkRenderingAttachmentInfo depthAttachmentInfo = {
             .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
             .imageView = VulkanCore::Depth.imageView,
@@ -362,8 +351,8 @@ namespace VulkanEngine {
             .pColorAttachments = &colorAttachmentInfo,
             .pDepthAttachment = &depthAttachmentInfo
         };
-
         vkCmdBeginRendering(VulkanCore::CurrentFrame->buffer, &renderingInfo);
+
         VkViewport viewport = {
             .x = 0, .y = 0,
             .width = (float)VulkanCore::Swapchain.width,
@@ -381,26 +370,21 @@ namespace VulkanEngine {
                 .height = VulkanCore::Swapchain.height 
             }
         };
-        
-        // Viewport & Scissor
         vkCmdSetViewportWithCountEXT(VulkanCore::CurrentFrame->buffer, 1, &viewport);
         vkCmdSetScissorWithCountEXT(VulkanCore::CurrentFrame->buffer, 1, &scissor);
 
-        // Input Assembly & Rasterizer
         vkCmdSetPrimitiveTopologyEXT(VulkanCore::CurrentFrame->buffer, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
         vkCmdSetPrimitiveRestartEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
         vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_BACK_BIT);
         vkCmdSetFrontFaceEXT(VulkanCore::CurrentFrame->buffer, VK_FRONT_FACE_COUNTER_CLOCKWISE);
         vkCmdSetRasterizerDiscardEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
 
-        // Depth & Stencil
         vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
         vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
         vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS);
         vkCmdSetStencilTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
         vkCmdSetDepthBiasEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
 
-        // Polygon Mode & MSAA
         vkCmdSetPolygonModeEXT(VulkanCore::CurrentFrame->buffer, VK_POLYGON_MODE_FILL);
         vkCmdSetRasterizationSamplesEXT(VulkanCore::CurrentFrame->buffer, VK_SAMPLE_COUNT_1_BIT);
         VkSampleMask sample_mask = 0xFFFFFFFF;
@@ -408,7 +392,6 @@ namespace VulkanEngine {
         vkCmdSetAlphaToCoverageEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
         vkCmdSetAlphaToOneEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
 
-        // Color Blend
         VkColorBlendEquationEXT blendEquation = {
             .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
             .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,

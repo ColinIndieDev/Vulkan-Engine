@@ -31,6 +31,9 @@ namespace VulkanEngine {
     void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
     void CullMode(uint32_t mode);
 
+    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlagBits2 srcStage, VkPipelineStageFlagBits2 dstStage,
+                          VkAccessFlagBits2 srcAccess, VkAccessFlagBits2 dstAccess, VkImageAspectFlagBits aspect);
+
     void Draw(uint32_t vertexCount, uint32_t instanceCount);
 
     void Begin(glm::vec4 clearColor);

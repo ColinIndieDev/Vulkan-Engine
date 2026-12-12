@@ -15,7 +15,7 @@ struct TextureDescriptor_t {
 };
 
 namespace TextureDescriptor {
-    VkDescriptorSetLayout CreateSetLayout(uint32_t totalBindingPoints);
+    VkDescriptorSetLayout CreateSetLayout(uint32_t descriptorCount, uint32_t totalBindingPoints);
 
     void Bind(const std::vector<TextureDescriptor_t> &descriptors);
 }
