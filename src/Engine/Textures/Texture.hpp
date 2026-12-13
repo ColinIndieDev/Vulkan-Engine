@@ -6,7 +6,7 @@
 #include <vulkan/vulkan_core.h>
 #include <vk_mem_alloc.h>
 
-#include "TextureDescriptorSet.hpp"
+#include <Textures/TextureDescriptorSet.hpp>
 
 struct Texture_t {
     VkImage image = VK_NULL_HANDLE;
@@ -49,3 +49,5 @@ struct Texture_t {
 Texture_t CreateTexture(const std::string &path, VkFilter filter, VkSamplerAddressMode mode);
 Texture_t CreateCubemapTexture(const std::string paths[6], VkFilter filter, VkSamplerAddressMode mode);
 Texture_t CreateTextureArray(const std::vector<std::string> &paths, VkFilter filter, VkSamplerAddressMode mode);
+Texture_t CreateColorAttachment(uint32_t width, uint32_t height, VkFormat format);
+Texture_t CreateDepthAttachment(uint32_t width, uint32_t height, VkFormat format, bool useSampler, VkFilter filter, VkBool32 compare, VkCompareOp compareOp);

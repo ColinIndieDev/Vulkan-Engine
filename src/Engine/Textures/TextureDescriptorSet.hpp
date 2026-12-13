@@ -9,6 +9,7 @@
 struct TextureDescriptorSet_t {
     VkDescriptorSet set = VK_NULL_HANDLE;
 
+    TextureDescriptorSet_t() = default;
     // Create a texture descriptor from a layout.
     // Optionally, when using descriptor indexing, you can specify the maximum size of the variadic descriptor count (default: none)
     TextureDescriptorSet_t(VkDescriptorSetLayout *textureLayouts, uint32_t variableDescriptorCount = 0);

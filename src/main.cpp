@@ -63,6 +63,9 @@ struct FragmentShaderPushConstantModel {
 Camera3D camera(glm::vec3(0, 0, -10), 45.0f, 0.1f);
 glm::mat4 perspective;
 bool mouseLocked = true;
+Texture_t hdrColorAttachment;
+Texture_t hdrDepthAttachment;
+TextureDescriptorSet_t textureDescriptorSetHDR;
 
 void framebufferSizeCallback(GLFWwindow *window, int width, int height) {
     VulkanEngine::RequireSwapchainRecreate = true;
@@ -117,6 +120,14 @@ void keyCallback(GLFWwindow* window, int key, int scancode, int action, int mods
     }
 }
 
+void onResize(uint32_t width, uint32_t height) {
+    hdrColorAttachment.Destroy();
+    hdrDepthAttachment.Destroy();
+    hdrColorAttachment = CreateColorAttachment(width, height, VK_FORMAT_R16G16B16A16_SFLOAT);
+    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetHDR, 0);
+    hdrDepthAttachment = CreateDepthAttachment(width, height, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
+}
+
 int main(void) {
     srand(time(NULL));
 
@@ -131,11 +142,13 @@ int main(void) {
     VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptorSet::CreateLayout (11, 1, true);
     VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptorSet::CreateLayout(11, 1, true);
     VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptorSet::CreateLayout(31, 1, true);
+    VkDescriptorSetLayout textureSetLayoutHDR    = TextureDescriptorSet::CreateLayout(1, 1);
     const std::vector<VkDescriptorSetLayout> setLayouts = { 
         textureSetLayoutSkybox, 
         textureSetLayoutModel, 
         textureSetLayoutModel2,
-        textureSetLayoutSponza
+        textureSetLayoutSponza,
+        textureSetLayoutHDR
     };
 
     const std::vector<VkPushConstantRange> pushConstantRanges = {
@@ -153,10 +166,12 @@ int main(void) {
     TextureDescriptorSet_t textureDescriptorSetModel = TextureDescriptorSet_t(&textureSetLayoutModel,   10);
     TextureDescriptorSet_t textureDescriptorSetModel2 = TextureDescriptorSet_t(&textureSetLayoutModel2, 10);
     TextureDescriptorSet_t textureDescriptorSetSponza = TextureDescriptorSet_t(&textureSetLayoutSponza, 30);
+    textureDescriptorSetHDR = TextureDescriptorSet_t(&textureSetLayoutHDR);
 
     Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
     Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
     Shader_t modelShader   = Shader_t("shader_resources/modelShader.vert", "shader_resources/modelShader.frag", pushConstantRanges, setLayouts);
+    Shader_t hdrShader     = Shader_t("shader_resources/hdrShader.vert", "shader_resources/hdrShader.frag", pushConstantRanges, setLayouts);
 
     Skybox_t skybox = Skybox_t((const std::string[]){
             "assets/ThickCloudsWater/ThickCloudsWaterFront2048.png",
@@ -176,6 +191,10 @@ int main(void) {
 
     Model sponza = Model("assets/Sponza/Sponza.gltf");
     sponza.UpdateDescriptorSet(textureDescriptorSetSponza, 0);
+
+    hdrColorAttachment = CreateColorAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_R16G16B16A16_SFLOAT);
+    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetHDR, 0);
+    hdrDepthAttachment = CreateDepthAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
 
     Instance instance;
 
@@ -262,21 +281,18 @@ int main(void) {
 
         ImGui::Render();
 
-        if (VulkanEngine::Update()) {
+        if (VulkanEngine::Update(onResize)) {
             continue;
         }
         VulkanEngine::BeginCommandSwapchain();
-        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
-                                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                       0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 
-                                       VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
-        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
-                                       VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                                       VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 
-                                       VK_IMAGE_ASPECT_DEPTH_BIT, VulkanCore::Depth.image);
-        VulkanEngine::BeginRenderingSwapchain(glm::vec4(0, 0, 0, 1));
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+                                       VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+                                       VK_IMAGE_ASPECT_DEPTH_BIT, hdrDepthAttachment.image);
+        VulkanEngine::BeginRenderingCustom(&hdrColorAttachment, &hdrDepthAttachment, glm::vec4(0, 0, 0, 1));
 
-        TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza});
+        TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza,
+                                    textureDescriptorSetHDR});
 
         skybox.Draw(cubemapShader, camera, perspective, glm::vec3(0), glm::vec4(1), VERTEX_PUSH_CONSTANT_SIZE);
         Sun::Draw(sunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
@@ -318,12 +334,25 @@ int main(void) {
             sponza.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
         }
 
+        VulkanEngine::EndRenderingCustom();
+
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                       VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                       VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
+        // VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+        //                                VK_IMAGE_ASPECT_DEPTH_BIT, VulkanEngine::GetCurDepthImage());
+        VulkanEngine::BeginRenderingSwapchain(glm::vec4(0, 0, 1, 1));
+
+        hdrShader.Bind();
+        vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        VulkanEngine::CullMode(VK_CULL_MODE_NONE);
+        VulkanEngine::Draw(6, 1);
+
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), VulkanCore::CurrentFrame->buffer);
 
         VulkanEngine::EndRenderingSwapchain();
-        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 
-                                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE,
-                                       VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 
                                        VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
         VulkanEngine::EndCommandSwapchain();
         VulkanEngine::SubmitAndDraw();
@@ -347,6 +376,9 @@ int main(void) {
     cubemapShader.Destroy();
     sunShader.Destroy();
     modelShader.Destroy();
+
+    hdrColorAttachment.Destroy();
+    hdrDepthAttachment.Destroy();
 
     VEImGui::Destroy();
     VulkanEngine::Destroy();

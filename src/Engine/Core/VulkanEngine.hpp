@@ -31,8 +31,9 @@ namespace VulkanEngine {
     void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
     void CullMode(uint32_t mode);
 
-    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
-                          VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image);
+    // void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
+    //                       VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image);
+    void TransitionLayout(VkCommandBuffer command, VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image);
 
     VkImage GetCurSwapchainImage();
     VkImage GetCurDepthImage();
@@ -40,14 +41,19 @@ namespace VulkanEngine {
     void Draw(uint32_t vertexCount, uint32_t instanceCount);
 
     // Update sync & resources of the engine
-    bool Update();
+    bool Update(void (*OnResizeSync)(uint32_t, uint32_t) = NULL);
     // Begin recording on the command buffer of the current swapchain image
     void BeginCommandSwapchain();
     // Start rendering on the swapchain image with default settings
     void BeginRenderingSwapchain(glm::vec4 clearColor);
+    // Start rendering on a custom image with default settings and using the current command buffer of the swapchain image.
+    // Also to avoid conflicts, void * must be passed but it can be assumed that Texture_t will go here
+    void BeginRenderingCustom(void *colorAttachment, void *depthAttachment, glm::vec4 clearColor);
 
     // End rendering on the current swapchain image
     void EndRenderingSwapchain();
+    // Literally the same as EndRenderingSwapchain() but only there for readability
+    void EndRenderingCustom();
     // End recording on the command buffer of the current swapchain image
     void EndCommandSwapchain();
     // Submit current command buffer into queue and present it

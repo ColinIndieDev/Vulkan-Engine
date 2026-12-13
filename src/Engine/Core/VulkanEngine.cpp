@@ -6,6 +6,8 @@
 #include <vulkan/vulkan_core.h>
 #include <volk.h>
 
+#include <Textures/Texture.hpp>
+
 #include "VulkanCore.hpp"
 #include "Window.hpp"
 
@@ -224,8 +226,51 @@ namespace VulkanEngine {
         vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, mode);
     }
 
-    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
-                          VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image) {
+    void TransitionLayout(VkCommandBuffer command, VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image) {
+        VkPipelineStageFlags2 srcStage = VK_PIPELINE_STAGE_2_NONE;
+        VkAccessFlags2 srcAccess = VK_ACCESS_2_NONE;
+        VkPipelineStageFlags2 dstStage = VK_PIPELINE_STAGE_2_NONE;
+        VkAccessFlags2 dstAccess = VK_ACCESS_2_NONE;
+
+        if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+            srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
+            srcAccess = VK_ACCESS_2_NONE;
+            dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        } else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) {
+            srcStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            srcAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+            dstAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+        } else if (oldLayout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL) {
+            srcStage = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT;
+            srcAccess = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            dstAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+        } else if ((oldLayout == VK_IMAGE_LAYOUT_UNDEFINED || oldLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL) &&
+                   newLayout == VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL) {
+            srcStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+            srcAccess = (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED) ? VK_ACCESS_2_NONE : VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT;
+            dstAccess = VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT;
+        } else if (oldLayout == VK_IMAGE_LAYOUT_UNDEFINED && newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
+            srcStage = VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT;
+            srcAccess = VK_ACCESS_2_NONE;
+            dstStage = VK_PIPELINE_STAGE_2_NONE;
+            dstAccess = VK_ACCESS_2_NONE;
+        } else if (oldLayout == VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL && newLayout == VK_IMAGE_LAYOUT_PRESENT_SRC_KHR) {
+            srcStage = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT;
+            srcAccess = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_NONE;
+            dstAccess = VK_ACCESS_2_NONE;
+        } else {
+            // Fallback
+            srcStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+            srcAccess = VK_ACCESS_2_MEMORY_WRITE_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT;
+            dstAccess = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT;
+        }
+
         VkImageMemoryBarrier2 barrier = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
             .srcStageMask = srcStage,
@@ -247,7 +292,7 @@ namespace VulkanEngine {
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &barrier
         };
-        vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &dependencyInfo);
+        vkCmdPipelineBarrier2(command, &dependencyInfo);
     }
 
     VkImage GetCurSwapchainImage() {
@@ -262,11 +307,14 @@ namespace VulkanEngine {
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, vertexCount, instanceCount, 0, 0);
     }
 
-    bool Update() {
+    bool Update(void (*OnResizeSync)(uint32_t, uint32_t)) {
         if (RequireSwapchainRecreate) {
             vkDeviceWaitIdle(VulkanCore::Device);
             VulkanCore::DestroySwapchain();
             VulkanCore::CreateSwapchain(Window::ScreenWidth, Window::ScreenHeight, Window::Vsync);
+            if (OnResizeSync) {
+                OnResizeSync(Window::ScreenWidth, Window::ScreenHeight);
+            }
             RequireSwapchainRecreate = false;
         }
 
@@ -414,7 +462,118 @@ namespace VulkanEngine {
         vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 0, VK_NULL_HANDLE, 0, VK_NULL_HANDLE);
     }
 
+    void BeginRenderingCustom(void *colorAttachmentVoid, void *depthAttachmentVoid, glm::vec4 clearColor) {
+        // Crazy C shit going on here
+        Texture_t colorAttachment = *(Texture_t *)colorAttachmentVoid;
+        Texture_t depthAttachment = *(Texture_t *)depthAttachmentVoid;
+
+        VkRenderingAttachmentInfo colorAttachmentInfo = {
+            .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+            .imageView = colorAttachment.imageView,
+            .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+            .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+            .clearValue = { 
+                .color = { 
+                    { clearColor.r, clearColor.g, clearColor.b, clearColor.a } 
+                } 
+            }
+        };
+        VkRenderingAttachmentInfo depthAttachmentInfo = {
+            .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+            .imageView = depthAttachment.imageView,
+            .imageLayout = VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
+            .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+            .storeOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
+            .clearValue = { 
+                .depthStencil = { 
+                    1.0f, 
+                    0 
+                } 
+            }
+        };
+
+        VkRenderingInfo renderingInfo = {
+            .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+            .renderArea = {
+                .offset = { 
+                    .x = 0, 
+                    .y = 0 
+                },
+                .extent = { 
+                    .width = colorAttachment.width, 
+                    .height = colorAttachment.height
+                }
+            },
+            .layerCount = 1,
+            .colorAttachmentCount = 1,
+            .pColorAttachments = &colorAttachmentInfo,
+            .pDepthAttachment = &depthAttachmentInfo
+        };
+        vkCmdBeginRendering(VulkanCore::CurrentFrame->buffer, &renderingInfo);
+
+        VkViewport viewport = {
+            .x = 0, .y = 0,
+            .width = (float)colorAttachment.width,
+            .height = (float)colorAttachment.height,
+            .minDepth = 0.0f, 
+            .maxDepth = 1.0f
+        };
+        VkRect2D scissor = {
+            .offset = { 
+                .x = 0, 
+                .y = 0 
+            },
+            .extent = { 
+                .width = colorAttachment.width, 
+                .height = colorAttachment.height 
+            }
+        };
+        vkCmdSetViewportWithCountEXT(VulkanCore::CurrentFrame->buffer, 1, &viewport);
+        vkCmdSetScissorWithCountEXT(VulkanCore::CurrentFrame->buffer, 1, &scissor);
+
+        vkCmdSetPrimitiveTopologyEXT(VulkanCore::CurrentFrame->buffer, VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST);
+        vkCmdSetPrimitiveRestartEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, VK_CULL_MODE_BACK_BIT);
+        vkCmdSetFrontFaceEXT(VulkanCore::CurrentFrame->buffer, VK_FRONT_FACE_COUNTER_CLOCKWISE);
+        vkCmdSetRasterizerDiscardEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+
+        vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
+        vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, VK_TRUE);
+        vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, VK_COMPARE_OP_LESS);
+        vkCmdSetStencilTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetDepthBiasEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+
+        vkCmdSetPolygonModeEXT(VulkanCore::CurrentFrame->buffer, VK_POLYGON_MODE_FILL);
+        vkCmdSetRasterizationSamplesEXT(VulkanCore::CurrentFrame->buffer, VK_SAMPLE_COUNT_1_BIT);
+        VkSampleMask sample_mask = 0xFFFFFFFF;
+        vkCmdSetSampleMaskEXT(VulkanCore::CurrentFrame->buffer, VK_SAMPLE_COUNT_1_BIT, &sample_mask);
+        vkCmdSetAlphaToCoverageEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+        vkCmdSetAlphaToOneEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
+
+        VkColorBlendEquationEXT blendEquation = {
+            .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+            .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+            .colorBlendOp = VK_BLEND_OP_ADD,
+            .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
+            .dstAlphaBlendFactor = VK_BLEND_FACTOR_ZERO,
+            .alphaBlendOp = VK_BLEND_OP_ADD
+        };
+        vkCmdSetColorBlendEquationEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &blendEquation);
+        VkColorComponentFlags colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+        vkCmdSetColorWriteMaskEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &colorWriteMask);
+        VkBool32 blendEnabled = VK_TRUE;
+        vkCmdSetColorBlendEnableEXT(VulkanCore::CurrentFrame->buffer, 0, 1, &blendEnabled);
+
+        // Prevent validation error because of vertex layout (since we do vertex pulling)
+        vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 0, VK_NULL_HANDLE, 0, VK_NULL_HANDLE);
+    }
+
     void EndRenderingSwapchain() {
+        vkCmdEndRendering(VulkanCore::CurrentFrame->buffer);
+    }
+
+    void EndRenderingCustom() {
         vkCmdEndRendering(VulkanCore::CurrentFrame->buffer);
     }
 
