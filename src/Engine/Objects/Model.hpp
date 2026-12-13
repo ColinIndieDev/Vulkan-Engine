@@ -1,6 +1,5 @@
 #pragma once
 
-#include "Textures/TextureDescriptor.hpp"
 #include <string>
 #include <vector>
 
@@ -13,6 +12,7 @@
 #include <Core/Shader.hpp>
 #include <Textures/Texture.hpp>
 #include <Buffers/Buffers.hpp>
+#include <Textures/TextureDescriptorSet.hpp>
 
 struct MeshVertex {
     glm::vec3 position = glm::vec3(0.0f);
@@ -61,7 +61,7 @@ struct Model {
     Mesh ProcessMesh(aiMesh *mesh, const aiScene *scene);
     void ProcessNode(aiNode *node, const aiScene *scene);
 
-    void UpdateDescriptor(TextureDescriptor_t &descriptor, uint32_t firstBinding);
+    void UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t firstBinding);
     void UpdateInstanceBuffers(void *data, uint32_t n);
 
     void Draw(const Shader_t &shader, const glm::mat4 &projection, const glm::mat4 &view,

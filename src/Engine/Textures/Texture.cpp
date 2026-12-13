@@ -162,7 +162,7 @@ void Texture_t::Destroy() {
     }
 }
 
-void Texture_t::UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint) {
+void Texture_t::UpdateDescriptorSet(TextureDescriptorSet_t &textureDescriptorSet, uint32_t bindingPoint) {
     VkDescriptorImageInfo imageInfo = {
         .sampler = sampler,
         .imageView = imageView,
@@ -171,7 +171,7 @@ void Texture_t::UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_
     for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
         VkWriteDescriptorSet writeDescriptor = {
             .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet = textureDescriptor.set,
+            .dstSet = textureDescriptorSet.set,
             .dstBinding = bindingPoint,
             .dstArrayElement = 0,
             .descriptorCount = 1,

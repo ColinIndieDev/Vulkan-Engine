@@ -1,4 +1,3 @@
-#include "Objects/Model.hpp"
 #include <ctime>
 
 #include <volk.h>
@@ -15,6 +14,7 @@
 #include <Environment/Sun.hpp>
 #include <Environment/Skybox.hpp>
 #include <UI/ImGui.hpp>
+#include <Objects/Model.hpp>
 
 struct Instance {
     glm::mat4 transform;
@@ -127,10 +127,10 @@ int main(void) {
 
     VulkanEngine::Init(VK_API_VERSION_1_4);
 
-    VkDescriptorSetLayout textureSetLayoutSkybox = TextureDescriptor::CreateSetLayout(1, 1);
-    VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptor::CreateSetLayout(1, 1);
-    VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptor::CreateSetLayout(7, 1);
-    VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptor::CreateSetLayout(25, 1);
+    VkDescriptorSetLayout textureSetLayoutSkybox = TextureDescriptorSet::CreateLayout(1,  1);
+    VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptorSet::CreateLayout (11, 1, true);
+    VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptorSet::CreateLayout(11, 1, true);
+    VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptorSet::CreateLayout(31, 1, true);
     const std::vector<VkDescriptorSetLayout> setLayouts = { 
         textureSetLayoutSkybox, 
         textureSetLayoutModel, 
@@ -149,10 +149,10 @@ int main(void) {
     VEImGui::InitDescriptorReqs();
     VEImGui::Init(VK_API_VERSION_1_4);
 
-    TextureDescriptor_t textureDescriptorSkybox = TextureDescriptor_t(&textureSetLayoutSkybox);
-    TextureDescriptor_t textureDescriptorModel = TextureDescriptor_t(&textureSetLayoutModel);
-    TextureDescriptor_t textureDescriptorModel2 = TextureDescriptor_t(&textureSetLayoutModel2);
-    TextureDescriptor_t textureDescriptorSponza = TextureDescriptor_t(&textureSetLayoutSponza);
+    TextureDescriptorSet_t textureDescriptorSetSkybox = TextureDescriptorSet_t(&textureSetLayoutSkybox);
+    TextureDescriptorSet_t textureDescriptorSetModel = TextureDescriptorSet_t(&textureSetLayoutModel,   10);
+    TextureDescriptorSet_t textureDescriptorSetModel2 = TextureDescriptorSet_t(&textureSetLayoutModel2, 10);
+    TextureDescriptorSet_t textureDescriptorSetSponza = TextureDescriptorSet_t(&textureSetLayoutSponza, 30);
 
     Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
     Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
@@ -166,16 +166,16 @@ int main(void) {
             "assets/ThickCloudsWater/ThickCloudsWaterLeft2048.png",
             "assets/ThickCloudsWater/ThickCloudsWaterRight2048.png",
                                }, VK_FILTER_LINEAR, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE);
-    skybox.UpdateDescriptor(textureDescriptorSkybox, 0);
+    skybox.UpdateDescriptorSet(textureDescriptorSetSkybox, 0);
 
     Model model = Model("assets/model/scene.gltf");
-    model.UpdateDescriptor(textureDescriptorModel, 0);
+    model.UpdateDescriptorSet(textureDescriptorSetModel, 0);
 
     Model model2 = Model("assets/model2/scene.gltf");
-    model2.UpdateDescriptor(textureDescriptorModel2, 0);
+    model2.UpdateDescriptorSet(textureDescriptorSetModel2, 0);
 
     Model sponza = Model("assets/Sponza/Sponza.gltf");
-    sponza.UpdateDescriptor(textureDescriptorSponza, 0);
+    sponza.UpdateDescriptorSet(textureDescriptorSetSponza, 0);
 
     Instance instance;
 
@@ -183,6 +183,10 @@ int main(void) {
     glm::vec3 ambient = glm::vec3(0.1f);
     glm::vec3 diffuse = glm::vec3(0.9f);
     glm::vec3 specular = glm::vec3(0.9f);
+
+    bool drawModel = true;
+    bool drawModel2 = true;
+    bool drawSponza = true;
 
     while (!Window::ShouldClose()) {
         Window::Update();
@@ -217,18 +221,62 @@ int main(void) {
         ImGui::NewFrame();
 
         ImGui::Begin("Vulkan Engine");
-        ImGui::Text("FPS: %d", Window::Fps);
+
+        #define HISTORY_SIZE 1000
+        static float fpsHistory[HISTORY_SIZE] = {0};
+        static float fpsPlot[HISTORY_SIZE] = {0};
+        static int   fpsIndex = 0;
+        static float peakFPS = 0;
+
+        if (ImGui::GetIO().Framerate > peakFPS) {
+            peakFPS = ImGui::GetIO().Framerate;
+        }
+        fpsHistory[fpsIndex % HISTORY_SIZE] = ImGui::GetIO().Framerate;
+        fpsIndex++;
+
+        for (int i = 0; i < HISTORY_SIZE; i++) {
+            int index = (fpsIndex + i) % HISTORY_SIZE;
+            fpsPlot[i] = fpsHistory[index];
+        }
+
+        ImGui::PlotLines(
+            "FPS",
+            fpsPlot,
+            HISTORY_SIZE,
+            0,
+            nullptr,
+            0.0f,
+            peakFPS,
+            ImVec2(300, 100)
+        );
+
+        ImGui::Text("FPS (ImGUI): %.0f", ImGui::GetIO().Framerate);
         ImGui::SliderFloat3("Sunlight Direction", (float *)&lightDirection, -1.0f, 1.0f);
         ImGui::ColorEdit3("Sunlight Ambient", (float *)&ambient, ImGuiColorEditFlags_DisplayRGB);
         ImGui::ColorEdit3("Sunlight Diffuse", (float *)&diffuse, ImGuiColorEditFlags_DisplayRGB);
         ImGui::ColorEdit3("Sunlight Specular", (float *)&specular, ImGuiColorEditFlags_DisplayRGB);
+        ImGui::Checkbox("Draw Model", &drawModel);
+        ImGui::Checkbox("Draw Model 2", &drawModel2);
+        ImGui::Checkbox("Draw Sponza Map", &drawSponza);
         ImGui::End();
 
         ImGui::Render();
 
-        VulkanEngine::Begin(glm::vec4(0, 0, 0, 255));
+        if (VulkanEngine::Update()) {
+            continue;
+        }
+        VulkanEngine::BeginCommandSwapchain();
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+                                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                       0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 
+                                       VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+                                       VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                                       VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 
+                                       VK_IMAGE_ASPECT_DEPTH_BIT, VulkanCore::Depth.image);
+        VulkanEngine::BeginRenderingSwapchain(glm::vec4(0, 0, 0, 1));
 
-        TextureDescriptor::Bind({textureDescriptorSkybox, textureDescriptorModel, textureDescriptorModel2, textureDescriptorSponza});
+        TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza});
 
         skybox.Draw(cubemapShader, camera, perspective, glm::vec3(0), glm::vec4(1), VERTEX_PUSH_CONSTANT_SIZE);
         Sun::Draw(sunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
@@ -241,32 +289,44 @@ int main(void) {
         };
         VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentConstants);
 
-        instance.transform = glm::mat4(1);
-        instance.transform = glm::translate(instance.transform, glm::vec3(0));
-        instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
-        instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
-        instance.modelType = 0; 
-        model.UpdateInstanceBuffers(&instance, sizeof(Instance));
-        model.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        if (drawModel) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0));
+            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
+            instance.modelType = 0; 
+            model.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            model.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
 
-        instance.transform = glm::mat4(1);
-        instance.transform = glm::translate(instance.transform, glm::vec3(0, 0, 5));
-        instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
-        instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
-        instance.modelType = 1; 
-        model2.UpdateInstanceBuffers(&instance, sizeof(Instance));
-        model2.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        if (drawModel2) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0, 0, 5));
+            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
+            instance.modelType = 1; 
+            model2.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            model2.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
 
-        instance.transform = glm::mat4(1);
-        instance.transform = glm::translate(instance.transform, glm::vec3(0, -10, 0));
-        instance.transform = glm::scale(instance.transform, glm::vec3(0.05f));
-        instance.modelType = 2; 
-        sponza.UpdateInstanceBuffers(&instance, sizeof(Instance));
-        sponza.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        if (drawSponza) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0, -10, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(0.05f));
+            instance.modelType = 2; 
+            sponza.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            sponza.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
 
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), VulkanCore::CurrentFrame->buffer);
 
-        VulkanEngine::End();
+        VulkanEngine::EndRenderingSwapchain();
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 
+                                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_NONE,
+                                       VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 0,
+                                       VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
+        VulkanEngine::EndCommandSwapchain();
+        VulkanEngine::SubmitAndDraw();
         Window::End();
     }
 
@@ -274,10 +334,10 @@ int main(void) {
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel2, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutSponza, VK_NULL_HANDLE);
-    textureDescriptorSkybox.Destroy();
-    textureDescriptorModel.Destroy();
-    textureDescriptorModel2.Destroy();
-    textureDescriptorSponza.Destroy();
+    textureDescriptorSetSkybox.Destroy();
+    textureDescriptorSetModel.Destroy();
+    textureDescriptorSetModel2.Destroy();
+    textureDescriptorSetSponza.Destroy();
 
     skybox.Destroy();
     model.Destroy();

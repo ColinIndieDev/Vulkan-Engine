@@ -1,4 +1,7 @@
 #version 450
+
+#extension GL_EXT_nonuniform_qualifier : require
+
 layout (location = 0) out vec4 out_color;
 
 layout (location = 0) in vec2 in_uv;
@@ -7,9 +10,9 @@ layout (location = 2) in vec3 in_normal;
 layout (location = 3) in flat uint in_sampler_idx;
 layout (location = 4) in flat uint in_model_type;
 
-layout (set = 1, binding = 0) uniform sampler2D u_sampler_model;
-layout (set = 2, binding = 0) uniform sampler2D u_samplers_model2[7];
-layout (set = 3, binding = 0) uniform sampler2D u_samplers_sponza[25];
+layout (set = 1, binding = 0) uniform sampler2D u_sampler_model[];
+layout (set = 2, binding = 0) uniform sampler2D u_samplers_model2[];
+layout (set = 3, binding = 0) uniform sampler2D u_samplers_sponza[];
 
 struct directional_light_t {
     vec3 dir;
@@ -36,7 +39,7 @@ vec3 to_srgb(vec3 c) {
 void main() {
     vec4 color;
     if (in_model_type == 0) {
-        color = texture(u_sampler_model, in_uv) * pc.color;
+        color = texture(u_sampler_model[in_sampler_idx], in_uv) * pc.color;
     } else if (in_model_type == 1) {
         color = texture(u_samplers_model2[in_sampler_idx], in_uv) * pc.color;
     } else {

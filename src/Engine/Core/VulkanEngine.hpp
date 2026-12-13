@@ -31,11 +31,25 @@ namespace VulkanEngine {
     void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
     void CullMode(uint32_t mode);
 
-    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlagBits2 srcStage, VkPipelineStageFlagBits2 dstStage,
-                          VkAccessFlagBits2 srcAccess, VkAccessFlagBits2 dstAccess, VkImageAspectFlagBits aspect);
+    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
+                          VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image);
+
+    VkImage GetCurSwapchainImage();
+    VkImage GetCurDepthImage();
 
     void Draw(uint32_t vertexCount, uint32_t instanceCount);
 
-    void Begin(glm::vec4 clearColor);
-    void End();
+    // Update sync & resources of the engine
+    bool Update();
+    // Begin recording on the command buffer of the current swapchain image
+    void BeginCommandSwapchain();
+    // Start rendering on the swapchain image with default settings
+    void BeginRenderingSwapchain(glm::vec4 clearColor);
+
+    // End rendering on the current swapchain image
+    void EndRenderingSwapchain();
+    // End recording on the command buffer of the current swapchain image
+    void EndCommandSwapchain();
+    // Submit current command buffer into queue and present it
+    void SubmitAndDraw();
 }

@@ -225,7 +225,7 @@ namespace VulkanEngine {
     }
 
     void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
-            VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image) {
+                          VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image) {
         VkImageMemoryBarrier2 barrier = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
             .srcStageMask = srcStage,
@@ -250,11 +250,19 @@ namespace VulkanEngine {
         vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &dependencyInfo);
     }
 
+    VkImage GetCurSwapchainImage() {
+        return VulkanCore::Swapchain.images[VulkanCore::CurrentImageIndex];
+    }
+
+    VkImage GetCurDepthImage() {
+        return VulkanCore::Depth.image;
+    }
+
     void Draw(uint32_t vertexCount, uint32_t instanceCount) {
         vkCmdDraw(VulkanCore::CurrentFrame->buffer, vertexCount, instanceCount, 0, 0);
     }
 
-    void Begin(glm::vec4 clearColor) {
+    bool Update() {
         if (RequireSwapchainRecreate) {
             vkDeviceWaitIdle(VulkanCore::Device);
             VulkanCore::DestroySwapchain();
@@ -287,27 +295,23 @@ namespace VulkanEngine {
 
         if (acquireResult == VK_ERROR_OUT_OF_DATE_KHR) {
             RequireSwapchainRecreate = true;
-            return;
+            return true;
         }
         if (acquireResult == VK_SUBOPTIMAL_KHR) {
             RequireSwapchainRecreate = true;
         }
+        return false;
+    }
 
+    void BeginCommandSwapchain() {
         VkCommandBufferBeginInfo commandBeginInfo = {
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT
         };
         vkBeginCommandBuffer(VulkanCore::CurrentFrame->buffer, &commandBeginInfo);
+    }
 
-        TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
-                         VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                         0, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, 
-                         VK_IMAGE_ASPECT_COLOR_BIT, VulkanCore::Swapchain.images[VulkanCore::CurrentImageIndex]);
-        TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
-                         VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT, VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT_KHR | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                         VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, 
-                         VK_IMAGE_ASPECT_DEPTH_BIT, VulkanCore::Depth.image);
-
+    void BeginRenderingSwapchain(glm::vec4 clearColor) {
         VkRenderingAttachmentInfo colorAttachmentInfo = {
             .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
             .imageView = VulkanCore::Swapchain.imageViews[VulkanCore::CurrentImageIndex],
@@ -316,7 +320,7 @@ namespace VulkanEngine {
             .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
             .clearValue = { 
                 .color = { 
-                    { clearColor.r / 255, clearColor.g / 255, clearColor.b / 255, clearColor.a / 255 } 
+                    { clearColor.r, clearColor.g, clearColor.b, clearColor.a } 
                 } 
             }
         };
@@ -410,41 +414,20 @@ namespace VulkanEngine {
         vkCmdSetVertexInputEXT(VulkanCore::CurrentFrame->buffer, 0, VK_NULL_HANDLE, 0, VK_NULL_HANDLE);
     }
 
-    void End() {
+    void EndRenderingSwapchain() {
         vkCmdEndRendering(VulkanCore::CurrentFrame->buffer);
+    }
 
-        // Make image ready to draw
-        VkImageMemoryBarrier2 presentLayoutBarrier = {
-            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-            .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-            .srcAccessMask = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-            .dstStageMask = VK_PIPELINE_STAGE_2_NONE,
-            .dstAccessMask = 0,
-            .oldLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-            .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-            .image = VulkanCore::Swapchain.images[VulkanCore::CurrentImageIndex],
-            .subresourceRange = {
-                .aspectMask = VK_IMAGE_ASPECT_COLOR_BIT,
-                .levelCount = 1,
-                .layerCount = 1,
-            }
-        };
-        VkDependencyInfo presentDependencyInfo = {
-            .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
-            .imageMemoryBarrierCount = 1,
-            .pImageMemoryBarriers = &presentLayoutBarrier
-        };
-        vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &presentDependencyInfo);
-
+    void EndCommandSwapchain() {
         vkEndCommandBuffer(VulkanCore::CurrentFrame->buffer);
+    }
 
-        // GFX queue submission
+    void SubmitAndDraw() {
         VkSemaphoreSubmitInfo imageAquiredWaitInfo = {
             .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
             .semaphore = VulkanCore::CurrentFrame->imageAquiredSemaphore,
             .stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT | VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT
         };
-
         VkSemaphoreSubmitInfo semaphoreSignals[2] = {
             {
                 .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
@@ -458,12 +441,10 @@ namespace VulkanEngine {
                 .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT
             }
         };
-
         VkCommandBufferSubmitInfo commandSubmitInfo = {
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
             .commandBuffer = VulkanCore::CurrentFrame->buffer,
         };
-
         VkSubmitInfo2 submitInfo = {
             .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
             .waitSemaphoreInfoCount = 1,
@@ -480,8 +461,7 @@ namespace VulkanEngine {
             vkDestroyFence(VulkanCore::Device, VulkanCore::FinishedFence, VK_NULL_HANDLE);
         }
 
-        // Draw to screen
-        VkPresentInfoKHR present_info = {
+        VkPresentInfoKHR presentInfo = {
             .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
             .waitSemaphoreCount = 1,
             .pWaitSemaphores = &VulkanCore::RenderCompleteSemaphores[VulkanCore::CurrentImageIndex],
@@ -489,6 +469,6 @@ namespace VulkanEngine {
             .pSwapchains = &VulkanCore::Swapchain.handle,
             .pImageIndices = &VulkanCore::CurrentImageIndex
         };
-        vkQueuePresentKHR(VulkanCore::GraphicsQueue, &present_info);
+        vkQueuePresentKHR(VulkanCore::GraphicsQueue, &presentInfo);
     }
 }

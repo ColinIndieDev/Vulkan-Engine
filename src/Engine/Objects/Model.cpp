@@ -91,7 +91,7 @@ Mesh Model::ProcessMesh(aiMesh *mesh, const aiScene *scene) {
 
     for (int i = 0; i < mesh->mNumVertices; ++i) {
         glm::vec2 uv = glm::vec2(0.0f);
-        if (mesh->mTextureCoords[0]) {
+        if (mesh->HasTextureCoords(0) && mesh->mTextureCoords[0]) {
             uv = glm::vec2(mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y);
         }
         vertices.emplace_back(glm::vec3(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z),
@@ -145,13 +145,13 @@ void Model::Destroy() {
     }
 }
 
-void Model::UpdateDescriptor(TextureDescriptor_t &descriptor, uint32_t firstBinding) {
+void Model::UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t firstBinding) {
     std::vector<Texture_t> allTextures;
     allTextures.reserve(texturesLoaded.size());
     for (auto &texture : texturesLoaded) {
         allTextures.emplace_back(texture.texture);
     }
-    Texture_t::UpdateArrayDescriptor(descriptor, 0, allTextures);
+    Texture_t::UpdateDescriptorSetDescriptorArray(descriptorSet, 0, allTextures);
 }
 
 void Model::UpdateInstanceBuffers(void *data, uint32_t n) {

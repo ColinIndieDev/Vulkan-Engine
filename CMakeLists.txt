@@ -81,7 +81,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     src/Engine/Environment/Sun.cpp
     src/Engine/Objects/Model.cpp
     src/Engine/Textures/Texture.cpp
-    src/Engine/Textures/TextureDescriptor.cpp
+    src/Engine/Textures/TextureDescriptorSet.cpp
 )
 
 add_library(imgui STATIC

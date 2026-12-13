@@ -6,7 +6,7 @@
 #include <vulkan/vulkan_core.h>
 #include <vk_mem_alloc.h>
 
-#include "TextureDescriptor.hpp"
+#include "TextureDescriptorSet.hpp"
 
 struct Texture_t {
     VkImage image = VK_NULL_HANDLE;
@@ -19,9 +19,10 @@ struct Texture_t {
 
     Texture_t() = default;
     void Destroy();
-    void UpdateDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint);
+    void UpdateDescriptorSet(TextureDescriptorSet_t &textureDescriptorSet, uint32_t bindingPoint);
 
-    static void UpdateArrayDescriptor(TextureDescriptor_t &textureDescriptor, uint32_t bindingPoint, const std::vector<Texture_t> &textures) {
+    // Update the descriptor array inside the descriptor set in order to use f.e. sampler2D sampleres[30]
+    static void UpdateDescriptorSetDescriptorArray(TextureDescriptorSet_t &textureDescriptorSet, uint32_t bindingPoint, const std::vector<Texture_t> &textures) {
         VkDescriptorImageInfo imageInfos[textures.size()];
         for (int i = 0; i < textures.size(); ++i) {
             imageInfos[i] = {
@@ -33,7 +34,7 @@ struct Texture_t {
         for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
             VkWriteDescriptorSet writeDescriptor = {
                 .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-                .dstSet = textureDescriptor.set,
+                .dstSet = textureDescriptorSet.set,
                 .dstBinding = bindingPoint,
                 .dstArrayElement = 0,
                 .descriptorCount = (uint32_t)textures.size(),

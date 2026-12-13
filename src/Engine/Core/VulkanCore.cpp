@@ -138,7 +138,7 @@ namespace VulkanCore {
 
         VkPhysicalDeviceShaderObjectFeaturesEXT supportedShaderObjectFeatures = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_FEATURES_EXT,
-            .pNext = NULL
+            .pNext = VK_NULL_HANDLE
         };
 
         VkPhysicalDeviceVulkan14Features supportedFeatures14 = {
@@ -162,13 +162,14 @@ namespace VulkanCore {
 
         if (!supportedFeatures13.dynamicRendering || !supportedFeatures13.synchronization2 || !supportedFeatures13.shaderDemoteToHelperInvocation ||
             !supportedFeatures12.timelineSemaphore || !supportedFeatures12.scalarBlockLayout || !supportedFeatures12.bufferDeviceAddress || 
+            !supportedFeatures12.runtimeDescriptorArray || !supportedFeatures12.shaderSampledImageArrayNonUniformIndexing || !supportedFeatures12.descriptorBindingPartiallyBound ||
             !supportedShaderObjectFeatures.shaderObject) {
             VULKAN_ERROR("Physical device does not meet feature requirements");
         }
 
         VkPhysicalDeviceShaderObjectFeaturesEXT shaderObjectFeatures = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_OBJECT_FEATURES_EXT,
-            .pNext = NULL,
+            .pNext = VK_NULL_HANDLE,
             .shaderObject = VK_TRUE
         };
 
@@ -186,9 +187,13 @@ namespace VulkanCore {
         VkPhysicalDeviceVulkan12Features features12 = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
             .pNext = &features13,
+            .shaderSampledImageArrayNonUniformIndexing = VK_TRUE,
+            .descriptorBindingPartiallyBound = VK_TRUE,
+            .descriptorBindingVariableDescriptorCount = VK_TRUE,
+            .runtimeDescriptorArray = VK_TRUE,
             .scalarBlockLayout = VK_TRUE,
             .timelineSemaphore = VK_TRUE,
-            .bufferDeviceAddress = VK_TRUE
+            .bufferDeviceAddress = VK_TRUE,
         };
 
         VkPhysicalDeviceFeatures2 features = {

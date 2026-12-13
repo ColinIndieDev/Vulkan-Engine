@@ -8,8 +8,8 @@ void Skybox_t::Destroy() {
     texture.Destroy();
 }
 
-void Skybox_t::UpdateDescriptor(TextureDescriptor_t &descriptor, uint32_t binding) {
-    texture.UpdateDescriptor(descriptor, binding);
+void Skybox_t::UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t binding) {
+    texture.UpdateDescriptorSet(descriptorSet, binding);
 }
 
 void Skybox_t::Draw(const Shader_t &shader, const Camera3D &camera, const glm::mat4 &projection, const glm::vec3 &rotation, const glm::vec4 &color,
