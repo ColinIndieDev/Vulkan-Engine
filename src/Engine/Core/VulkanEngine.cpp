@@ -206,6 +206,10 @@ namespace VulkanEngine {
         vkCmdSetDepthWriteEnableEXT(VulkanCore::CurrentFrame->buffer, enable);
     }
 
+    void DepthTest(uint32_t enable) {
+        vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, enable);
+    }
+
     void DepthFunc(VkCompareOp func) {
         vkCmdSetDepthCompareOpEXT(VulkanCore::CurrentFrame->buffer, func);
     }

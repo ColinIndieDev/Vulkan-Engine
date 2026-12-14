@@ -27,12 +27,11 @@ namespace VulkanEngine {
     void SubmitShaderPushConstants(uint32_t offset, uint32_t size, void *constants);
 
     void DepthMask(uint32_t enable);
+    void DepthTest(uint32_t enable);
     void DepthFunc(VkCompareOp func);
     void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
     void CullMode(uint32_t mode);
 
-    // void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkPipelineStageFlags2 srcStage, VkPipelineStageFlags2 dstStage,
-    //                       VkAccessFlags2 srcAccess, VkAccessFlags2 dstAccess, VkImageAspectFlags aspect, VkImage image);
     void TransitionLayout(VkCommandBuffer command, VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image);
 
     VkImage GetCurSwapchainImage();

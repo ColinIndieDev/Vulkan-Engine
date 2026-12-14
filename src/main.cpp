@@ -65,7 +65,9 @@ glm::mat4 perspective;
 bool mouseLocked = true;
 Texture_t hdrColorAttachment;
 Texture_t hdrDepthAttachment;
-TextureDescriptorSet_t textureDescriptorSetHDR;
+Texture_t lightOcclusionColorAttachment;
+Texture_t lightOcclusionDepthAttachment;
+TextureDescriptorSet_t textureDescriptorSetColorAttachments;
 
 void framebufferSizeCallback(GLFWwindow *window, int width, int height) {
     VulkanEngine::RequireSwapchainRecreate = true;
@@ -124,8 +126,15 @@ void onResize(uint32_t width, uint32_t height) {
     hdrColorAttachment.Destroy();
     hdrDepthAttachment.Destroy();
     hdrColorAttachment = CreateColorAttachment(width, height, VK_FORMAT_R16G16B16A16_SFLOAT);
-    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetHDR, 0);
     hdrDepthAttachment = CreateDepthAttachment(width, height, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
+
+    lightOcclusionColorAttachment.Destroy();
+    lightOcclusionDepthAttachment.Destroy();
+    lightOcclusionColorAttachment = CreateColorAttachment(width, height, VK_FORMAT_R8G8B8A8_UNORM);
+    lightOcclusionDepthAttachment = CreateDepthAttachment(width, height, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
+
+    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 0);
+    lightOcclusionColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 1);
 }
 
 int main(void) {
@@ -142,13 +151,13 @@ int main(void) {
     VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptorSet::CreateLayout (11, 1, true);
     VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptorSet::CreateLayout(11, 1, true);
     VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptorSet::CreateLayout(31, 1, true);
-    VkDescriptorSetLayout textureSetLayoutHDR    = TextureDescriptorSet::CreateLayout(1, 1);
+    VkDescriptorSetLayout textureSetLayoutColorAttachments = TextureDescriptorSet::CreateLayout(1, 2);
     const std::vector<VkDescriptorSetLayout> setLayouts = { 
         textureSetLayoutSkybox, 
         textureSetLayoutModel, 
         textureSetLayoutModel2,
         textureSetLayoutSponza,
-        textureSetLayoutHDR
+        textureSetLayoutColorAttachments
     };
 
     const std::vector<VkPushConstantRange> pushConstantRanges = {
@@ -166,12 +175,15 @@ int main(void) {
     TextureDescriptorSet_t textureDescriptorSetModel = TextureDescriptorSet_t(&textureSetLayoutModel,   10);
     TextureDescriptorSet_t textureDescriptorSetModel2 = TextureDescriptorSet_t(&textureSetLayoutModel2, 10);
     TextureDescriptorSet_t textureDescriptorSetSponza = TextureDescriptorSet_t(&textureSetLayoutSponza, 30);
-    textureDescriptorSetHDR = TextureDescriptorSet_t(&textureSetLayoutHDR);
+    textureDescriptorSetColorAttachments = TextureDescriptorSet_t(&textureSetLayoutColorAttachments);
 
     Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
     Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
     Shader_t modelShader   = Shader_t("shader_resources/modelShader.vert", "shader_resources/modelShader.frag", pushConstantRanges, setLayouts);
     Shader_t hdrShader     = Shader_t("shader_resources/hdrShader.vert", "shader_resources/hdrShader.frag", pushConstantRanges, setLayouts);
+    Shader_t lightOcclusionSunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/lightOcclusionSunShader.frag", pushConstantRanges, setLayouts);
+    Shader_t lightOcclusionModelShader   = Shader_t("shader_resources/lightOcclusionModelShader.vert", 
+                                                    "shader_resources/lightOcclusionModelShader.frag", pushConstantRanges, setLayouts);
 
     Skybox_t skybox = Skybox_t((const std::string[]){
             "assets/ThickCloudsWater/ThickCloudsWaterFront2048.png",
@@ -193,8 +205,13 @@ int main(void) {
     sponza.UpdateDescriptorSet(textureDescriptorSetSponza, 0);
 
     hdrColorAttachment = CreateColorAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_R16G16B16A16_SFLOAT);
-    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetHDR, 0);
     hdrDepthAttachment = CreateDepthAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
+
+    lightOcclusionColorAttachment = CreateColorAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_R8G8B8A8_UNORM);
+    lightOcclusionDepthAttachment = CreateDepthAttachment(Window::ScreenWidth, Window::ScreenHeight, VK_FORMAT_D32_SFLOAT, false, VK_FILTER_NEAREST, VK_FALSE, VK_COMPARE_OP_ALWAYS);
+
+    hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 0);
+    lightOcclusionColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 1);
 
     Instance instance;
 
@@ -206,6 +223,8 @@ int main(void) {
     bool drawModel = true;
     bool drawModel2 = true;
     bool drawSponza = true;
+    bool drawBuffer = false;
+    float hdrExposure = 1.0f;
 
     while (!Window::ShouldClose()) {
         Window::Update();
@@ -239,7 +258,8 @@ int main(void) {
         ImGui_ImplGlfw_NewFrame();
         ImGui::NewFrame();
 
-        ImGui::Begin("Vulkan Engine");
+        ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_FirstUseEver);
+        ImGui::Begin("Vulkan Engine", NULL, ImGuiWindowFlags_NoMove);
 
         #define HISTORY_SIZE 1000
         static float fpsHistory[HISTORY_SIZE] = {0};
@@ -277,6 +297,8 @@ int main(void) {
         ImGui::Checkbox("Draw Model", &drawModel);
         ImGui::Checkbox("Draw Model 2", &drawModel2);
         ImGui::Checkbox("Draw Sponza Map", &drawSponza);
+        ImGui::SliderFloat("High Definition Exposure", &hdrExposure, 0.0f, 10.0f);
+        ImGui::Checkbox("Draw Light Occlusion", &drawBuffer);
         ImGui::End();
 
         ImGui::Render();
@@ -285,14 +307,60 @@ int main(void) {
             continue;
         }
         VulkanEngine::BeginCommandSwapchain();
+
+        TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza,
+                                    textureDescriptorSetColorAttachments});
+
+        // Render to light occlusion buffer
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+                                       VK_IMAGE_ASPECT_COLOR_BIT, lightOcclusionColorAttachment.image);
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+                                       VK_IMAGE_ASPECT_DEPTH_BIT, lightOcclusionDepthAttachment.image);
+        VulkanEngine::BeginRenderingCustom(&lightOcclusionColorAttachment, &lightOcclusionDepthAttachment, glm::vec4(0, 0, 0, 1));
+
+        lightOcclusionModelShader.Bind();
+
+        if (drawModel) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0));
+            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
+            instance.modelType = 0; 
+            model.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            model.Draw(lightOcclusionModelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
+
+        if (drawModel2) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0, 0, 5));
+            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
+            instance.modelType = 1; 
+            model2.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            model2.Draw(lightOcclusionModelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
+
+        if (drawSponza) {
+            instance.transform = glm::mat4(1);
+            instance.transform = glm::translate(instance.transform, glm::vec3(0, -10, 0));
+            instance.transform = glm::scale(instance.transform, glm::vec3(0.05f));
+            instance.modelType = 2; 
+            sponza.UpdateInstanceBuffers(&instance, sizeof(Instance));
+            sponza.Draw(lightOcclusionModelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
+        }
+
+        Sun::Draw(lightOcclusionSunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
+
+        VulkanEngine::EndRenderingCustom();
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                       VK_IMAGE_ASPECT_COLOR_BIT, lightOcclusionColorAttachment.image);
+
+        // Render to HDR buffer
         VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
         VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_DEPTH_BIT, hdrDepthAttachment.image);
         VulkanEngine::BeginRenderingCustom(&hdrColorAttachment, &hdrDepthAttachment, glm::vec4(0, 0, 0, 1));
-
-        TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza,
-                                    textureDescriptorSetHDR});
 
         skybox.Draw(cubemapShader, camera, perspective, glm::vec3(0), glm::vec4(1), VERTEX_PUSH_CONSTANT_SIZE);
         Sun::Draw(sunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
@@ -306,31 +374,14 @@ int main(void) {
         VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentConstants);
 
         if (drawModel) {
-            instance.transform = glm::mat4(1);
-            instance.transform = glm::translate(instance.transform, glm::vec3(0));
-            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
-            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
-            instance.modelType = 0; 
-            model.UpdateInstanceBuffers(&instance, sizeof(Instance));
             model.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
         }
 
         if (drawModel2) {
-            instance.transform = glm::mat4(1);
-            instance.transform = glm::translate(instance.transform, glm::vec3(0, 0, 5));
-            instance.transform = glm::rotate(instance.transform, glm::radians((float)glfwGetTime() * 50), glm::vec3(0, 1, 0));
-            instance.transform = glm::scale(instance.transform, glm::vec3(5.0f));
-            instance.modelType = 1; 
-            model2.UpdateInstanceBuffers(&instance, sizeof(Instance));
             model2.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
         }
 
         if (drawSponza) {
-            instance.transform = glm::mat4(1);
-            instance.transform = glm::translate(instance.transform, glm::vec3(0, -10, 0));
-            instance.transform = glm::scale(instance.transform, glm::vec3(0.05f));
-            instance.modelType = 2; 
-            sponza.UpdateInstanceBuffers(&instance, sizeof(Instance));
             sponza.Draw(modelShader, perspective, camera.GetViewMatrix(), VERTEX_PUSH_CONSTANT_SIZE);
         }
 
@@ -340,13 +391,38 @@ int main(void) {
                                        VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
         VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                        VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
-        // VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
-        //                                VK_IMAGE_ASPECT_DEPTH_BIT, VulkanEngine::GetCurDepthImage());
+        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                                       VK_IMAGE_ASPECT_DEPTH_BIT, VulkanEngine::GetCurDepthImage());
         VulkanEngine::BeginRenderingSwapchain(glm::vec4(0, 0, 1, 1));
 
         hdrShader.Bind();
-        vkCmdSetDepthTestEnableEXT(VulkanCore::CurrentFrame->buffer, VK_FALSE);
         VulkanEngine::CullMode(VK_CULL_MODE_NONE);
+        {
+            struct Vspc {
+                alignas(16) glm::mat4 projection;
+                alignas(16) glm::mat4 view;
+            };
+            Vspc vertexPushConstant = {
+                .projection = perspective,
+                .view = camera.GetViewMatrix()
+            };
+            VulkanEngine::SubmitVertexShaderPushConstants(0, VERTEX_PUSH_CONSTANT_SIZE, &vertexPushConstant);
+        }
+        {
+            struct Fspc {
+                alignas(16) float exposure;
+                alignas(16) glm::vec3 viewPos;
+                alignas(16) glm::vec3 lightDirection;
+                alignas(16) bool drawBuffer;
+            };
+            Fspc fragmentPushConstant = {
+                .exposure = hdrExposure,
+                .viewPos = camera.pos,
+                .lightDirection = lightDirection,
+                .drawBuffer = drawBuffer
+            };
+            VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentPushConstant);
+        }
         VulkanEngine::Draw(6, 1);
 
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), VulkanCore::CurrentFrame->buffer);
@@ -360,13 +436,15 @@ int main(void) {
     }
 
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutSkybox, VK_NULL_HANDLE);
-    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel, VK_NULL_HANDLE);
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel,  VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel2, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutSponza, VK_NULL_HANDLE);
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutColorAttachments, VK_NULL_HANDLE);
     textureDescriptorSetSkybox.Destroy();
     textureDescriptorSetModel.Destroy();
     textureDescriptorSetModel2.Destroy();
     textureDescriptorSetSponza.Destroy();
+    textureDescriptorSetColorAttachments.Destroy();
 
     skybox.Destroy();
     model.Destroy();
@@ -376,9 +454,14 @@ int main(void) {
     cubemapShader.Destroy();
     sunShader.Destroy();
     modelShader.Destroy();
+    hdrShader.Destroy();
+    lightOcclusionModelShader.Destroy();
+    lightOcclusionSunShader.Destroy();
 
     hdrColorAttachment.Destroy();
     hdrDepthAttachment.Destroy();
+    lightOcclusionColorAttachment.Destroy();
+    lightOcclusionDepthAttachment.Destroy();
 
     VEImGui::Destroy();
     VulkanEngine::Destroy();

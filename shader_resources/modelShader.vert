@@ -46,6 +46,6 @@ void main() {
     out_uv = vertex.uv;
     out_frag_pos = vec3(pc.instanceb.instances[gl_InstanceIndex].transform * vec4(vertex.pos, 1.0));
     out_normal = mat3(pc.instanceb.instances[gl_InstanceIndex].transform) * vertex.normal;
-    out_sampler_idx = pc.instanceb.instances[gl_InstanceIndex].sampler_idx;//pc.diff_tex_idx;
+    out_sampler_idx = pc.instanceb.instances[gl_InstanceIndex].sampler_idx;
     out_model_type = pc.instanceb.instances[gl_InstanceIndex].model_type;
 }
