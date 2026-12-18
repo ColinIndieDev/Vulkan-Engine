@@ -79,17 +79,23 @@ namespace VulkanEngine {
         volkFinalize();
     }
 
-    void CreateDescriptorPool(uint32_t descriptorCount, uint32_t maximumDescriptorSets) {
-        VkDescriptorPoolSize poolSize = {
-            .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .descriptorCount = descriptorCount
+    void CreateDescriptorPool(uint32_t textureDescriptorCount, uint32_t uboDescriptorCount, uint32_t maximumDescriptorSets) {
+        VkDescriptorPoolSize poolSizes[2] = {
+            {
+                .type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                .descriptorCount = textureDescriptorCount
+            },
+            {
+                .type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                .descriptorCount = uboDescriptorCount
+            }
         };
         VkDescriptorPoolCreateInfo poolCreateInfo = {
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
             .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
             .maxSets = maximumDescriptorSets,
-            .poolSizeCount = 1,
-            .pPoolSizes = &poolSize
+            .poolSizeCount = 2,
+            .pPoolSizes = poolSizes
         };
         VULKAN_CREATE_ERROR(vkCreateDescriptorPool(VulkanCore::Device, &poolCreateInfo, VK_NULL_HANDLE, &DescriptorPool), "Cannot create descriptor pool");
     }
@@ -230,7 +236,7 @@ namespace VulkanEngine {
         vkCmdSetCullModeEXT(VulkanCore::CurrentFrame->buffer, mode);
     }
 
-    void TransitionLayout(VkCommandBuffer command, VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image) {
+    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image) {
         VkPipelineStageFlags2 srcStage = VK_PIPELINE_STAGE_2_NONE;
         VkAccessFlags2 srcAccess = VK_ACCESS_2_NONE;
         VkPipelineStageFlags2 dstStage = VK_PIPELINE_STAGE_2_NONE;
@@ -296,7 +302,7 @@ namespace VulkanEngine {
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &barrier
         };
-        vkCmdPipelineBarrier2(command, &dependencyInfo);
+        vkCmdPipelineBarrier2(VulkanCore::CurrentFrame->buffer, &dependencyInfo);
     }
 
     VkImage GetCurSwapchainImage() {

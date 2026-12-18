@@ -22,7 +22,8 @@ namespace TextureDescriptorSet {
     // It is also used for a descriptor in order to allocate a descriptor set.
     // Note when using variadic descriptors, the descriptorCount must be greater than the actual allocated size of the variadic.
     // The last binding point is used as a variadic descriptor for descriptor indexing of lastVariadic is enabled (default: false)
-    VkDescriptorSetLayout CreateLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, bool lastVariadic = false);
+    VkDescriptorSetLayout CreateTextureLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, bool lastVariadic = false);
+    VkDescriptorSetLayout CreateUBOLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, VkShaderStageFlags shaderFlags);
 
     // Bind all descriptor sets
     void Bind(const std::vector<TextureDescriptorSet_t> &descriptorSets);

@@ -70,18 +70,18 @@ FetchContent_MakeAvailable(assimp)
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
-    src/Engine/Buffers/AllocatedBuffer.cpp
-    src/Engine/Buffers/Buffers.cpp
-    src/Engine/Core/Camera3D.cpp
-    src/Engine/Core/Shader.cpp
-    src/Engine/Core/VulkanCore.cpp
-    src/Engine/Core/VulkanEngine.cpp
-    src/Engine/Core/Window.cpp
-    src/Engine/Environment/Skybox.cpp
-    src/Engine/Environment/Sun.cpp
-    src/Engine/Objects/Model.cpp
-    src/Engine/Textures/Texture.cpp
-    src/Engine/Textures/TextureDescriptorSet.cpp
+    Engine/Buffers/AllocatedBuffer.cpp
+    Engine/Buffers/Buffers.cpp
+    Engine/Core/Camera3D.cpp
+    Engine/Core/Shader.cpp
+    Engine/Core/VulkanCore.cpp
+    Engine/Core/VulkanEngine.cpp
+    Engine/Core/Window.cpp
+    Engine/Environment/Skybox.cpp
+    Engine/Environment/Sun.cpp
+    Engine/Objects/Model.cpp
+    Engine/Textures/Texture.cpp
+    Engine/Textures/TextureDescriptorSet.cpp
 )
 
 add_library(imgui STATIC
@@ -102,7 +102,7 @@ target_include_directories(imgui PUBLIC
 target_include_directories(imgui PRIVATE ${volk_SOURCE_DIR})
 target_link_libraries(imgui PUBLIC glfw Vulkan::Vulkan)
 
-target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/Engine)
+target_include_directories(${CMAKE_PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/Engine)
 
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE VK_NO_PROTOTYPES)
 target_compile_definitions(imgui PRIVATE IMGUI_IMPL_VULKAN_USE_VOLK)

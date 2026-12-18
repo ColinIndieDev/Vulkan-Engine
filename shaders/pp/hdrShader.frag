@@ -2,25 +2,18 @@
 layout (location = 0) out vec4 out_color;
 
 layout (location = 0) in vec2 in_uv;
-layout (location = 1) in mat4 in_projection;
-layout (location = 5) in mat4 in_view;
 
 layout (set = 4, binding = 0) uniform sampler2D u_hdr_scene;
 layout (set = 4, binding = 1) uniform sampler2D u_light_occlusion_scene;
 
-struct directional_light_t {
-    vec3 dir;
-    vec3 ambient;
-    vec3 diff;
-    vec3 spec;
-};
-
-layout (push_constant, std430) uniform push_constants {
-    layout (offset = 176) float exposure;
-    layout (offset = 192) vec3 view_pos;
-    layout (offset = 208) vec3 light_dir;
-    layout (offset = 224) bool draw_buffer;
-} pc;
+layout (set = 5, binding = 0) uniform UBO {
+    mat4 projection;
+    mat4 view;
+    vec3 view_pos;
+    vec3 light_dir;
+    float exposure;
+    int draw_buffer;
+} ubo;
 
 vec3 aces_film(vec3 x) {
     const float a = 2.51;
@@ -39,16 +32,16 @@ vec3 aces_film(vec3 x) {
 
 // I know it is risky when i change sth in sunShader, this will not be changed but cannot care less
 #define DISTANCE 500.0
-vec3 compute_godray() {
+vec3 compute_godray(sampler2D samp) {
     const int samples = 100;
     const float decay = 0.96;
     const float density = 0.9;
     const float weight = 0.5;
     const float god_ray_exposure = 0.3;
 
-    vec3 to_sun = normalize(-pc.light_dir);
-    vec3 sun_center = pc.view_pos + to_sun * DISTANCE;
-    vec4 clip = in_projection * in_view * vec4(sun_center, 1.0);
+    vec3 to_sun = normalize(-ubo.light_dir);
+    vec3 sun_center = ubo.view_pos + to_sun * DISTANCE;
+    vec4 clip = ubo.projection * ubo.view * vec4(sun_center, 1.0);
     if (clip.w <= 0.0) {
         return vec3(0.0);
     }
@@ -60,11 +53,11 @@ vec3 compute_godray() {
     direction *= 1.0 / float(samples) * density;
 
     float illumination_decay = 1.0;
-    vec3 result = texture(u_light_occlusion_scene, in_uv).rgb;
+    vec3 result = texture(samp, in_uv).rgb;
     for (int i = 0; i < samples; ++i) {
         local_uv -= direction;
         if (local_uv.x < 0.0 || local_uv.x > 1.0 || local_uv.y < 0.0 || local_uv.y > 1.0) break;
-        vec3 tex_sample = texture(u_light_occlusion_scene, local_uv).rgb;
+        vec3 tex_sample = texture(samp, local_uv).rgb;
         tex_sample *= illumination_decay * weight;
         result += tex_sample;
         illumination_decay *= decay;
@@ -79,11 +72,11 @@ vec3 to_srgb(vec3 c) {
 
 void main() {
     vec4 color = texture(u_hdr_scene, in_uv);
-    color += vec4(compute_godray(), 1);
-    vec3 result = aces_film(color.rgb * pc.exposure);
-    // result += compute_godray();
-    if (pc.draw_buffer) {
-        out_color = vec4(compute_godray(), 1.0);
+    color += vec4(compute_godray(u_light_occlusion_scene), 1);
+    vec3 result = aces_film(color.rgb * ubo.exposure);
+
+    if (ubo.draw_buffer == 1) {
+        out_color = vec4(compute_godray(u_light_occlusion_scene), 1.0);
     } else {
         out_color = vec4(to_srgb(result), color.a);
     }

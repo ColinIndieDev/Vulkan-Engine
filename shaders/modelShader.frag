@@ -36,6 +36,13 @@ vec3 to_srgb(vec3 c) {
     );
 }
 
+vec3 to_linear(vec3 srgb) {
+    bvec3 cutoff = lessThan(srgb, vec3(0.04045));
+    vec3 higher = pow((srgb + vec3(0.055)) / vec3(1.055), vec3(2.4));
+    vec3 lower  = srgb / vec3(12.92);
+    return mix(higher, lower, cutoff);
+}
+
 void main() {
     vec4 color;
     if (in_model_type == 0) {
@@ -47,16 +54,16 @@ void main() {
     }
     if (color.a < 0.1) discard;
 
-    vec3 ambient = pc.dir_light.ambient * vec3(color);
+    vec3 ambient = to_linear(pc.dir_light.ambient) * vec3(color);
     vec3 light_dir = normalize(-pc.dir_light.dir);
     vec3 normal = normalize(in_normal);
     float diff = max(dot(normal, light_dir), 0.0);
-    vec3 diffuse = pc.dir_light.diff * diff * vec3(color);
+    vec3 diffuse = to_linear(pc.dir_light.diff) * diff * vec3(color);
     vec3 view_dir = normalize(pc.view_pos - in_frag_pos);
     vec3 reflect_dir = reflect(-light_dir, normal);
     vec3 halfway_dir = normalize(light_dir + view_dir);
     float spec = pow(max(dot(normal, halfway_dir), 0.0), 256.0);
-    vec3 specular = pc.dir_light.spec * spec;
+    vec3 specular = to_linear(pc.dir_light.spec) * spec;
 
     vec3 result = ambient + diffuse + specular;
     out_color = vec4(to_srgb(result), color.a);

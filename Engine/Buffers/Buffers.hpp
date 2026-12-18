@@ -31,3 +31,16 @@ struct InstanceBuffer_t {
     InstanceBuffer_t() = default;
     void Destroy();
 };
+
+struct UniformBuffer_t {
+    VkBuffer buffer = VK_NULL_HANDLE;
+    VmaAllocation allocation = VK_NULL_HANDLE;
+    VmaAllocationInfo allocationInfo;
+
+    UniformBuffer_t(uint32_t size);
+    // For compatibility, this is a generic pointer but it will be treated as TextureDescriptorSet_t
+    void UpdateDescriptorSet(void *descriptorSet, uint32_t bindingPoint);
+    void Destroy();
+
+    void UploadData(void *data, uint32_t n);
+};

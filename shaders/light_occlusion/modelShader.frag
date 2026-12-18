@@ -23,5 +23,5 @@ void main() {
     }
     if (color.a < 0.1) discard;
 
-    out_occlusion = vec4(0);
+    out_occlusion = vec4(0, 0, 0, 1);
 }

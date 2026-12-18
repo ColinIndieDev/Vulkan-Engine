@@ -16,7 +16,7 @@ namespace VulkanEngine {
     void InitPipelineLayout(const std::vector<VkPushConstantRange> &pushConstantRanges, const std::vector<VkDescriptorSetLayout> &descriptorSetLayouts);
     void Destroy();
 
-    void CreateDescriptorPool(uint32_t descriptorCount, uint32_t maximumDescriptorSets);
+    void CreateDescriptorPool(uint32_t textureDescriptorCount, uint32_t uboDescriptorCount, uint32_t maximumDescriptorSets);
 
     void FillVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, VertexBuffer_t &vertexBuffer);
     void FillInstanceBuffer(void *instances, uint32_t memberSize, uint32_t size, InstanceBuffer_t &instanceBuffer);
@@ -32,7 +32,7 @@ namespace VulkanEngine {
     void Blend(VkBlendFactor srcFactor, VkBlendFactor dstFactor);
     void CullMode(uint32_t mode);
 
-    void TransitionLayout(VkCommandBuffer command, VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image);
+    void TransitionLayout(VkImageLayout oldLayout, VkImageLayout newLayout, VkImageAspectFlags aspect, VkImage image);
 
     VkImage GetCurSwapchainImage();
     VkImage GetCurDepthImage();

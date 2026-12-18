@@ -25,7 +25,7 @@ void TextureDescriptorSet_t::Destroy() {
 }
 
 namespace TextureDescriptorSet {
-    VkDescriptorSetLayout CreateLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, bool lastVariadic) {
+    VkDescriptorSetLayout CreateTextureLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, bool lastVariadic) {
         VkDescriptorSetLayoutBinding bindings[totalBindingPoints];
         for (int i = 0; i < totalBindingPoints; ++i) {
             bindings[i] = {
@@ -49,6 +49,30 @@ namespace TextureDescriptorSet {
         VkDescriptorSetLayoutCreateInfo layoutInfo = {
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             .pNext = lastVariadic ? &bindingFlags : VK_NULL_HANDLE,
+            .bindingCount = totalBindingPoints,
+            .pBindings = bindings,
+        };
+        VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
+        VULKAN_CREATE_ERROR(vkCreateDescriptorSetLayout(VulkanCore::Device, &layoutInfo, VK_NULL_HANDLE, &setLayout), 
+                            "Cannot create descriptor set layout");
+
+        return setLayout;
+    }
+
+    VkDescriptorSetLayout CreateUBOLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, VkShaderStageFlags shaderFlags) {
+        VkDescriptorSetLayoutBinding bindings[totalBindingPoints];
+        for (int i = 0; i < totalBindingPoints; ++i) {
+            bindings[i] = {
+                .binding = (uint32_t)i,
+                .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+                .descriptorCount = descriptorCount,
+                .stageFlags = shaderFlags,
+                .pImmutableSamplers = VK_NULL_HANDLE
+            };
+        }
+        VkDescriptorSetLayoutCreateInfo layoutInfo = {
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .pNext = VK_NULL_HANDLE,
             .bindingCount = totalBindingPoints,
             .pBindings = bindings,
         };

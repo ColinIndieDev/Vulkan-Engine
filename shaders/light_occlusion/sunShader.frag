@@ -12,5 +12,6 @@ void main() {
         out_occlusion = vec4(0);
         return;
     }
-    out_occlusion = vec4(1);
+    // Some yellowish color for the godrays
+    out_occlusion = vec4(1, 1, 0.67, 1);
 }

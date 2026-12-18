@@ -1,3 +1,4 @@
+#include "imgui_impl_vulkan.h"
 #include <ctime>
 
 #include <volk.h>
@@ -19,6 +20,15 @@
 struct Instance {
     glm::mat4 transform;
     uint32_t modelType = 0;
+};
+
+struct UBO {
+    alignas(16) glm::mat4 projection;
+    alignas(16) glm::mat4 view;
+    alignas(16) glm::vec3 viewPos;
+    alignas(16) glm::vec3 lightDirection;
+    alignas(4) float exposure;
+    alignas(4) bool drawBuffer;
 };
 
 #define VERTEX_PUSH_CONSTANT_SIZE 176
@@ -68,6 +78,8 @@ Texture_t hdrDepthAttachment;
 Texture_t lightOcclusionColorAttachment;
 Texture_t lightOcclusionDepthAttachment;
 TextureDescriptorSet_t textureDescriptorSetColorAttachments;
+VkDescriptorSet debugDescriptorSetHDR;
+VkDescriptorSet debugDescriptorSetLightOcclusion;
 
 void framebufferSizeCallback(GLFWwindow *window, int width, int height) {
     VulkanEngine::RequireSwapchainRecreate = true;
@@ -135,6 +147,11 @@ void onResize(uint32_t width, uint32_t height) {
 
     hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 0);
     lightOcclusionColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 1);
+
+    ImGui_ImplVulkan_RemoveTexture(debugDescriptorSetHDR);
+    debugDescriptorSetHDR = ImGui_ImplVulkan_AddTexture(hdrColorAttachment.sampler, hdrColorAttachment.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    ImGui_ImplVulkan_RemoveTexture(debugDescriptorSetLightOcclusion);
+    debugDescriptorSetLightOcclusion = ImGui_ImplVulkan_AddTexture(lightOcclusionColorAttachment.sampler, lightOcclusionColorAttachment.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 }
 
 int main(void) {
@@ -147,17 +164,19 @@ int main(void) {
 
     VulkanEngine::Init(VK_API_VERSION_1_4);
 
-    VkDescriptorSetLayout textureSetLayoutSkybox = TextureDescriptorSet::CreateLayout(1,  1);
-    VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptorSet::CreateLayout (11, 1, true);
-    VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptorSet::CreateLayout(11, 1, true);
-    VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptorSet::CreateLayout(31, 1, true);
-    VkDescriptorSetLayout textureSetLayoutColorAttachments = TextureDescriptorSet::CreateLayout(1, 2);
+    VkDescriptorSetLayout textureSetLayoutSkybox = TextureDescriptorSet::CreateTextureLayout(1,  1);
+    VkDescriptorSetLayout textureSetLayoutModel = TextureDescriptorSet::CreateTextureLayout (11, 1, true);
+    VkDescriptorSetLayout textureSetLayoutModel2 = TextureDescriptorSet::CreateTextureLayout(11, 1, true);
+    VkDescriptorSetLayout textureSetLayoutSponza = TextureDescriptorSet::CreateTextureLayout(31, 1, true);
+    VkDescriptorSetLayout textureSetLayoutColorAttachments = TextureDescriptorSet::CreateTextureLayout(1, 2);
+    VkDescriptorSetLayout uboSetLayout = TextureDescriptorSet::CreateUBOLayout(1, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
     const std::vector<VkDescriptorSetLayout> setLayouts = { 
         textureSetLayoutSkybox, 
         textureSetLayoutModel, 
         textureSetLayoutModel2,
         textureSetLayoutSponza,
-        textureSetLayoutColorAttachments
+        textureSetLayoutColorAttachments,
+        uboSetLayout
     };
 
     const std::vector<VkPushConstantRange> pushConstantRanges = {
@@ -166,7 +185,7 @@ int main(void) {
     };
 
     VulkanEngine::InitPipelineLayout  (pushConstantRanges, setLayouts);
-    VulkanEngine::CreateDescriptorPool(100, 33);
+    VulkanEngine::CreateDescriptorPool(100, 1, 33);
 
     VEImGui::InitDescriptorReqs();
     VEImGui::Init(VK_API_VERSION_1_4);
@@ -176,14 +195,19 @@ int main(void) {
     TextureDescriptorSet_t textureDescriptorSetModel2 = TextureDescriptorSet_t(&textureSetLayoutModel2, 10);
     TextureDescriptorSet_t textureDescriptorSetSponza = TextureDescriptorSet_t(&textureSetLayoutSponza, 30);
     textureDescriptorSetColorAttachments = TextureDescriptorSet_t(&textureSetLayoutColorAttachments);
+    TextureDescriptorSet_t uboDescriptorSet = TextureDescriptorSet_t(&uboSetLayout);
 
-    Shader_t cubemapShader = Shader_t("shader_resources/cubemapShader.vert", "shader_resources/cubemapShader.frag", pushConstantRanges, setLayouts);
-    Shader_t sunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/sunShader.frag", pushConstantRanges, setLayouts);
-    Shader_t modelShader   = Shader_t("shader_resources/modelShader.vert", "shader_resources/modelShader.frag", pushConstantRanges, setLayouts);
-    Shader_t hdrShader     = Shader_t("shader_resources/hdrShader.vert", "shader_resources/hdrShader.frag", pushConstantRanges, setLayouts);
-    Shader_t lightOcclusionSunShader     = Shader_t("shader_resources/sunShader.vert", "shader_resources/lightOcclusionSunShader.frag", pushConstantRanges, setLayouts);
-    Shader_t lightOcclusionModelShader   = Shader_t("shader_resources/lightOcclusionModelShader.vert", 
-                                                    "shader_resources/lightOcclusionModelShader.frag", pushConstantRanges, setLayouts);
+    Shader_t cubemapShader = Shader_t("shaders/cubemapShader.vert", 
+                                      "shaders/cubemapShader.frag", pushConstantRanges, setLayouts);
+    Shader_t sunShader     = Shader_t("shaders/sunShader.vert", 
+                                      "shaders/sunShader.frag", pushConstantRanges, setLayouts);
+    Shader_t modelShader   = Shader_t("shaders/modelShader.vert", 
+                                      "shaders/modelShader.frag", pushConstantRanges, setLayouts);
+    Shader_t hdrShader     = Shader_t("shaders/pp/quadShader.vert", 
+                                      "shaders/pp/hdrShader.frag", pushConstantRanges, setLayouts);
+    Shader_t lightOcclusionSunShader     = Shader_t("shaders/sunShader.vert", "shaders/light_occlusion/sunShader.frag", pushConstantRanges, setLayouts);
+    Shader_t lightOcclusionModelShader   = Shader_t("shaders/light_occlusion/modelShader.vert", 
+                                                    "shaders/light_occlusion/modelShader.frag", pushConstantRanges, setLayouts);
 
     Skybox_t skybox = Skybox_t((const std::string[]){
             "assets/ThickCloudsWater/ThickCloudsWaterFront2048.png",
@@ -213,6 +237,9 @@ int main(void) {
     hdrColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 0);
     lightOcclusionColorAttachment.UpdateDescriptorSet(textureDescriptorSetColorAttachments, 1);
 
+    UniformBuffer_t ubo(sizeof(UBO));
+    ubo.UpdateDescriptorSet(&uboDescriptorSet, 0);
+
     Instance instance;
 
     glm::vec3 lightDirection = glm::vec3(-0.06f, -0.3f, -0.5f);
@@ -225,6 +252,8 @@ int main(void) {
     bool drawSponza = true;
     bool drawBuffer = false;
     float hdrExposure = 1.0f;
+    debugDescriptorSetHDR = ImGui_ImplVulkan_AddTexture(hdrColorAttachment.sampler, hdrColorAttachment.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+    debugDescriptorSetLightOcclusion = ImGui_ImplVulkan_AddTexture(lightOcclusionColorAttachment.sampler, lightOcclusionColorAttachment.imageView, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
 
     while (!Window::ShouldClose()) {
         Window::Update();
@@ -283,12 +312,13 @@ int main(void) {
             fpsPlot,
             HISTORY_SIZE,
             0,
-            nullptr,
+            NULL,
             0.0f,
             peakFPS,
             ImVec2(300, 100)
         );
-
+        ImGui::Image(debugDescriptorSetHDR, ImVec2(250, 250));
+        ImGui::Image(debugDescriptorSetLightOcclusion, ImVec2(250, 250));
         ImGui::Text("FPS (ImGUI): %.0f", ImGui::GetIO().Framerate);
         ImGui::SliderFloat3("Sunlight Direction", (float *)&lightDirection, -1.0f, 1.0f);
         ImGui::ColorEdit3("Sunlight Ambient", (float *)&ambient, ImGuiColorEditFlags_DisplayRGB);
@@ -309,12 +339,12 @@ int main(void) {
         VulkanEngine::BeginCommandSwapchain();
 
         TextureDescriptorSet::Bind({textureDescriptorSetSkybox, textureDescriptorSetModel, textureDescriptorSetModel2, textureDescriptorSetSponza,
-                                    textureDescriptorSetColorAttachments});
+                                    textureDescriptorSetColorAttachments, uboDescriptorSet});
 
         // Render to light occlusion buffer
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_COLOR_BIT, lightOcclusionColorAttachment.image);
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_DEPTH_BIT, lightOcclusionDepthAttachment.image);
         VulkanEngine::BeginRenderingCustom(&lightOcclusionColorAttachment, &lightOcclusionDepthAttachment, glm::vec4(0, 0, 0, 1));
 
@@ -352,13 +382,13 @@ int main(void) {
         Sun::Draw(lightOcclusionSunShader, camera, perspective, lightDirection, glm::vec4(1, 1, 0.3f, 1), VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE);
 
         VulkanEngine::EndRenderingCustom();
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                                        VK_IMAGE_ASPECT_COLOR_BIT, lightOcclusionColorAttachment.image);
 
         // Render to HDR buffer
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, 
                                        VK_IMAGE_ASPECT_DEPTH_BIT, hdrDepthAttachment.image);
         VulkanEngine::BeginRenderingCustom(&hdrColorAttachment, &hdrDepthAttachment, glm::vec4(0, 0, 0, 1));
 
@@ -387,48 +417,31 @@ int main(void) {
 
         VulkanEngine::EndRenderingCustom();
 
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
                                        VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.image);
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                                        VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
                                        VK_IMAGE_ASPECT_DEPTH_BIT, VulkanEngine::GetCurDepthImage());
-        VulkanEngine::BeginRenderingSwapchain(glm::vec4(0, 0, 1, 1));
+        VulkanEngine::BeginRenderingSwapchain(glm::vec4(1, 0, 0, 1));
 
         hdrShader.Bind();
         VulkanEngine::CullMode(VK_CULL_MODE_NONE);
-        {
-            struct Vspc {
-                alignas(16) glm::mat4 projection;
-                alignas(16) glm::mat4 view;
-            };
-            Vspc vertexPushConstant = {
-                .projection = perspective,
-                .view = camera.GetViewMatrix()
-            };
-            VulkanEngine::SubmitVertexShaderPushConstants(0, VERTEX_PUSH_CONSTANT_SIZE, &vertexPushConstant);
-        }
-        {
-            struct Fspc {
-                alignas(16) float exposure;
-                alignas(16) glm::vec3 viewPos;
-                alignas(16) glm::vec3 lightDirection;
-                alignas(16) bool drawBuffer;
-            };
-            Fspc fragmentPushConstant = {
-                .exposure = hdrExposure,
-                .viewPos = camera.pos,
-                .lightDirection = lightDirection,
-                .drawBuffer = drawBuffer
-            };
-            VulkanEngine::SubmitFragmentShaderPushConstants(VERTEX_PUSH_CONSTANT_SIZE, FRAGMENT_PUSH_CONSTANT_SIZE, &fragmentPushConstant);
-        }
+        UBO uboData = {
+            .projection = perspective,
+            .view = camera.GetViewMatrix(),
+            .viewPos = camera.pos,
+            .lightDirection = lightDirection,
+            .exposure = hdrExposure,
+        };
+        uboData.drawBuffer = (int)drawBuffer;
+        ubo.UploadData(&uboData, sizeof(UBO));
         VulkanEngine::Draw(6, 1);
 
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), VulkanCore::CurrentFrame->buffer);
 
         VulkanEngine::EndRenderingSwapchain();
-        VulkanEngine::TransitionLayout(VulkanCore::CurrentFrame->buffer, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 
+        VulkanEngine::TransitionLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR, 
                                        VK_IMAGE_ASPECT_COLOR_BIT, VulkanEngine::GetCurSwapchainImage());
         VulkanEngine::EndCommandSwapchain();
         VulkanEngine::SubmitAndDraw();
@@ -440,11 +453,13 @@ int main(void) {
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutModel2, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutSponza, VK_NULL_HANDLE);
     vkDestroyDescriptorSetLayout(VulkanCore::Device, textureSetLayoutColorAttachments, VK_NULL_HANDLE);
+    vkDestroyDescriptorSetLayout(VulkanCore::Device, uboSetLayout, VK_NULL_HANDLE);
     textureDescriptorSetSkybox.Destroy();
     textureDescriptorSetModel.Destroy();
     textureDescriptorSetModel2.Destroy();
     textureDescriptorSetSponza.Destroy();
     textureDescriptorSetColorAttachments.Destroy();
+    uboDescriptorSet.Destroy();
 
     skybox.Destroy();
     model.Destroy();
@@ -462,6 +477,8 @@ int main(void) {
     hdrDepthAttachment.Destroy();
     lightOcclusionColorAttachment.Destroy();
     lightOcclusionDepthAttachment.Destroy();
+
+    ubo.Destroy();
 
     VEImGui::Destroy();
     VulkanEngine::Destroy();
