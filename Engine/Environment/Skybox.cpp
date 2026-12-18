@@ -8,7 +8,7 @@ void Skybox_t::Destroy() {
     texture.Destroy();
 }
 
-void Skybox_t::UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t binding) {
+void Skybox_t::UpdateDescriptorSet(DescriptorSet_t &descriptorSet, uint32_t binding) {
     texture.UpdateDescriptorSet(descriptorSet, binding);
 }
 

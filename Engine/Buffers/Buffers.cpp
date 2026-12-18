@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include <Textures/TextureDescriptorSet.hpp>
+#include <Core/DescriptorSet.hpp>
 
 void VertexBuffer_t::Destroy() {
     if (buffer) {
@@ -45,7 +45,7 @@ void UniformBuffer_t::UploadData(void *data, uint32_t n) {
 }
 
 void UniformBuffer_t::UpdateDescriptorSet(void *descriptorSetVoid, uint32_t bindingPoint) {
-    TextureDescriptorSet_t descriptorSet = *(TextureDescriptorSet_t *)descriptorSetVoid;
+    DescriptorSet_t descriptorSet = *(DescriptorSet_t *)descriptorSetVoid;
 
     VkDescriptorBufferInfo bufferInfo = {
         .buffer = buffer,

@@ -145,7 +145,7 @@ void Model::Destroy() {
     }
 }
 
-void Model::UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t firstBinding) {
+void Model::UpdateDescriptorSet(DescriptorSet_t &descriptorSet, uint32_t firstBinding) {
     std::vector<Texture_t> allTextures;
     allTextures.reserve(texturesLoaded.size());
     for (auto &texture : texturesLoaded) {

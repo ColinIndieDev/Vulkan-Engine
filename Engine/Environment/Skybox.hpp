@@ -15,7 +15,7 @@ struct Skybox_t {
     Skybox_t(const std::string paths[6], VkFilter filter, VkSamplerAddressMode mode);
     void Destroy();
 
-    void UpdateDescriptorSet(TextureDescriptorSet_t &descriptorSet, uint32_t binding);
+    void UpdateDescriptorSet(DescriptorSet_t &descriptorSet, uint32_t binding);
     void Draw(const Shader_t &shader, const Camera3D &camera, const glm::mat4 &projection, const glm::vec3 &rotation, const glm::vec4 &color,
               uint32_t vertexPushConstantSize);
 };

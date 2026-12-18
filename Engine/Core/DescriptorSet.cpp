@@ -1,6 +1,6 @@
-#include "TextureDescriptorSet.hpp"
+#include "DescriptorSet.hpp"
 
-TextureDescriptorSet_t::TextureDescriptorSet_t(VkDescriptorSetLayout *textureLayouts, uint32_t variableDescriptorCount) {
+DescriptorSet_t::DescriptorSet_t(VkDescriptorSetLayout *textureLayouts, uint32_t variableDescriptorCount) {
     if (!textureLayouts) return;
 
     VkDescriptorSetVariableDescriptorCountAllocateInfo variableCount = {
@@ -19,12 +19,12 @@ TextureDescriptorSet_t::TextureDescriptorSet_t(VkDescriptorSetLayout *textureLay
     VULKAN_CREATE_ERROR(vkAllocateDescriptorSets(VulkanCore::Device, &setAllocateInfo, &set), "Cannot create descriptor set");
 }
 
-void TextureDescriptorSet_t::Destroy() {
+void DescriptorSet_t::Destroy() {
     if (!set) return;
     vkFreeDescriptorSets(VulkanCore::Device, VulkanEngine::DescriptorPool, 1, &set);
 }
 
-namespace TextureDescriptorSet {
+namespace DescriptorSet {
     VkDescriptorSetLayout CreateTextureLayout(uint32_t descriptorCount, uint32_t totalBindingPoints, bool lastVariadic) {
         VkDescriptorSetLayoutBinding bindings[totalBindingPoints];
         for (int i = 0; i < totalBindingPoints; ++i) {
@@ -83,7 +83,7 @@ namespace TextureDescriptorSet {
         return setLayout;
     }
 
-    void Bind(const std::vector<TextureDescriptorSet_t> &descriptorSets) {
+    void Bind(const std::vector<DescriptorSet_t> &descriptorSets) {
         VkDescriptorSet sets[descriptorSets.size()];
         for (int i = 0; i < descriptorSets.size(); ++i) {
             sets[i] = descriptorSets[i].set;

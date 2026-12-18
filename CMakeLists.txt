@@ -70,6 +70,8 @@ FetchContent_MakeAvailable(assimp)
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.cpp
 
+    src/Test/Game.cpp
+
     Engine/Buffers/AllocatedBuffer.cpp
     Engine/Buffers/Buffers.cpp
     Engine/Core/Camera3D.cpp
@@ -81,7 +83,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     Engine/Environment/Sun.cpp
     Engine/Objects/Model.cpp
     Engine/Textures/Texture.cpp
-    Engine/Textures/TextureDescriptorSet.cpp
+    Engine/Core/DescriptorSet.cpp
 )
 
 add_library(imgui STATIC

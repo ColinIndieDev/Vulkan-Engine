@@ -37,6 +37,7 @@ struct UniformBuffer_t {
     VmaAllocation allocation = VK_NULL_HANDLE;
     VmaAllocationInfo allocationInfo;
 
+    UniformBuffer_t() = default;
     UniformBuffer_t(uint32_t size);
     // For compatibility, this is a generic pointer but it will be treated as TextureDescriptorSet_t
     void UpdateDescriptorSet(void *descriptorSet, uint32_t bindingPoint);

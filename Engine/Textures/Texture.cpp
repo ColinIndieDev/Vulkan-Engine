@@ -162,7 +162,7 @@ void Texture_t::Destroy() {
     }
 }
 
-void Texture_t::UpdateDescriptorSet(TextureDescriptorSet_t &textureDescriptorSet, uint32_t bindingPoint) {
+void Texture_t::UpdateDescriptorSet(DescriptorSet_t &textureDescriptorSet, uint32_t bindingPoint) {
     VkDescriptorImageInfo imageInfo = {
         .sampler = sampler,
         .imageView = imageView,
