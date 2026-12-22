@@ -11,6 +11,10 @@
 #include "VulkanCore.h"
 #include "Window.h"
 
+bool                ceReqSwapchainRecreate  = false;
+bool                ceCleanup               = false;
+VkDescriptorPool    ceDescriptorPool        = VK_NULL_HANDLE;
+
 void ceInit(uint32_t vkVersion) {
     ceCoreCreateInstance(vkVersion);
     ceCoreCreateSurface(ceWindowHandle);
@@ -102,6 +106,7 @@ void ceCreateDescriptorPool(uint32_t nSamplerDescriptors, uint32_t nUboDescripto
 void ceUploadVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, CeVertexBuffer *vertexBuffer) {
     if (vertexBuffer->buf) {
         vmaDestroyBuffer(ceCoreAllocator, vertexBuffer->buf, vertexBuffer->alloc);
+        vertexBuffer->buf = VK_NULL_HANDLE;
     }
     
     VkDeviceSize bufferSize = memberSize * size;
@@ -134,6 +139,7 @@ void ceUploadVertexBuffer(void *vertices, uint32_t memberSize, uint32_t size, Ce
 void ceUploadInstanceBuffer(void *instances, uint32_t memberSize, uint32_t size, CeInstanceBuffer *instanceBuffer) {
     if (instanceBuffer->buf) {
         vmaDestroyBuffer(ceCoreAllocator, instanceBuffer->buf, instanceBuffer->alloc);
+        instanceBuffer->buf = VK_NULL_HANDLE;
     }
     
     VkDeviceSize bufferSize = memberSize * size;
@@ -166,6 +172,7 @@ void ceUploadInstanceBuffer(void *instances, uint32_t memberSize, uint32_t size,
 void ceUploadIndexBuffer(void *indices, uint32_t memberSize, uint32_t size, CeIndexBuffer *indexBuffer) {
     if (indexBuffer->buf) {
         vmaDestroyBuffer(ceCoreAllocator, indexBuffer->buf, indexBuffer->alloc);
+        indexBuffer->buf = VK_NULL_HANDLE;
     }
     
     VkDeviceSize bufferSize = memberSize * size;
@@ -580,7 +587,7 @@ void ceEndRenderingCustom() {
     vkCmdEndRendering(ceCoreCurFrameResource->cmdBuf);
 }
 
-void ceEndCommandSwapchain() {
+void ceEndCmdSwapchain() {
     vkEndCommandBuffer(ceCoreCurFrameResource->cmdBuf);
 }
 

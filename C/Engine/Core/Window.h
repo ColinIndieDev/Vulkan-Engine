@@ -5,22 +5,22 @@
 #include <stdio.h>
 #include <stdbool.h>
 
-const char *ceWindowTitle   = "Empty";
-uint32_t    ceWindowWidth   = 0;
-uint32_t    ceWindowHeight  = 0;
-bool        ceWindowVsync   = true;
-GLFWwindow *ceWindowHandle  = NULL;
+extern const char *ceWindowTitle;
+extern uint32_t    ceWindowWidth;
+extern uint32_t    ceWindowHeight;
+extern bool        ceWindowVsync;
+extern GLFWwindow *ceWindowHandle;
 
-uint32_t    ceWindowNFrames     = 0;
-float       ceWindowLastTime    = 0.0f;
-float       ceWindowLastFrame   = 0.0f;
-float       ceWindowFirstFrame  = 0.0f;
-float       ceWindowDt          = 0.0f;
-uint32_t    ceWindowFps         = 0;
+extern uint32_t    ceWindowNFrames;
+extern float       ceWindowLastTime;  
+extern float       ceWindowLastFrame; 
+extern float       ceWindowFirstFrame;
+extern float       ceWindowDt;
+extern uint32_t    ceWindowFps;
 
-void (*ceWindowFramebufferSizeCallback) (GLFWwindow *, int, int)            = NULL;
-void (*ceWindowCursorPosCallback)       (GLFWwindow *, double, double)      = NULL;
-void (*ceWindowKeyCallback)             (GLFWwindow *, int, int, int, int)  = NULL;
+extern void (*ceWindowFramebufferSizeCallback) (GLFWwindow *, int, int);
+extern void (*ceWindowCursorPosCallback)       (GLFWwindow *, double, double);
+extern void (*ceWindowKeyCallback)             (GLFWwindow *, int, int, int, int);
 
 void ceWindowInit   (uint32_t width, uint32_t height, const char *title, bool vsync);
 void ceWindowClose  ();

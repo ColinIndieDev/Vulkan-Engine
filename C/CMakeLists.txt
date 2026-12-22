@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.31)
 project(Game C CXX)
 
-set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
@@ -29,7 +29,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(volk)
 
-# STB
+# stb
 FetchContent_Declare(
     stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
@@ -37,6 +37,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(stb)
 
+# cglm
 FetchContent_Declare(
     cglm
     GIT_REPOSITORY https://github.com/recp/cglm.git
@@ -53,25 +54,36 @@ FetchContent_MakeAvailable(cglm)
 # FetchContent_MakeAvailable(imgui)
 
 # Assimp
-# FetchContent_Declare(
-#     assimp
-#     GIT_REPOSITORY https://github.com/assimp/assimp.git
-#     GIT_TAG master
-# )
-# set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-# set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-# set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
-# set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
+FetchContent_Declare(
+    assimp
+    GIT_REPOSITORY https://github.com/assimp/assimp.git
+    GIT_TAG master
+)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
 
 # Disable Minizip
-# set(ASSIMP_BUILD_MINIZIP OFF CACHE BOOL "" FORCE)
+set(ASSIMP_BUILD_MINIZIP OFF CACHE BOOL "" FORCE)
 
-# FetchContent_MakeAvailable(assimp)
+FetchContent_MakeAvailable(assimp)
 
 add_executable(${CMAKE_PROJECT_NAME}
     src/main.c
 
+    Engine/Buffers/AllocatedBuffer.c
+    Engine/Buffers/Buffers.c
+    Engine/Core/Camera.c
+    Engine/Core/DescriptorSet.c
+    Engine/Core/Shader.c
     Engine/Core/VulkanCore.c
+    Engine/Core/VulkanEngine.c
+    Engine/Core/Window.c
+    Engine/Environment/Skybox.c
+    Engine/Environment/Sun.c
+    Engine/Objects/Model.c
+    Engine/Textures/Texture.c
 
     Engine/vma_impl.cpp
 )
@@ -109,11 +121,12 @@ pkg_check_modules(SHADERC REQUIRED shaderc)
 
 target_include_directories(${PROJECT_NAME} PRIVATE ${SHADERC_INCLUDE_DIRS})
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE ${stb_SOURCE_DIR})
+
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE 
     Threads::Threads 
     Vulkan::Vulkan 
     # imgui 
-    # assimp
+    assimp
     cglm
     glfw 
     ${SHADERC_LIBRARIES} 

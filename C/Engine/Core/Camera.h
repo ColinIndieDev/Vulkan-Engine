@@ -3,7 +3,7 @@
 #include <cglm/struct.h>
 
 #define CAMERA_NEAR 0.1f
-#define CAMERA_FAR 1000.0f
+#define CAMERA_FAR 10000.0f
 
 typedef struct {
     vec3s   pos;

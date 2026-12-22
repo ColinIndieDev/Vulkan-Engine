@@ -186,6 +186,29 @@ void ceTextureUpdateDescriptorSet(CeTexture *self, CeDescriptorSet *set, uint32_
         vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
     }
 }
+
+void ceTextureUpdateDescriptorSetDescriptorArray(CeTexture *textures, uint32_t nTextures, CeDescriptorSet *set, uint32_t binding) {
+    VkDescriptorImageInfo imageInfos[nTextures];
+    for (int i = 0; i < nTextures; ++i) {
+        imageInfos[i] = (VkDescriptorImageInfo) {
+            .sampler        = textures[i].sampler,
+            .imageView      = textures[i].view,
+            .imageLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+        };
+    }
+    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
+        VkWriteDescriptorSet writeDescriptor = {
+            .sType              = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet             = set->set,
+            .dstBinding         = binding,
+            .dstArrayElement    = 0,
+            .descriptorCount    = nTextures,
+            .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo         = imageInfos
+        };
+        vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+    }
+}
 #pragma endregion
 
 #pragma region Texture Cubemap

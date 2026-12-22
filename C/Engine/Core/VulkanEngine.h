@@ -5,9 +5,9 @@
 
 #include <Buffers/Buffers.h>
 
-bool                ceReqSwapchainRecreate  = false;
-bool                ceCleanup               = false;
-VkDescriptorPool    ceDescriptorPool        = VK_NULL_HANDLE;
+extern bool                ceReqSwapchainRecreate;
+extern bool                ceCleanup;
+extern VkDescriptorPool    ceDescriptorPool;
 
 void ceInit                 (uint32_t vkVersion);
 void ceInitPipelineLayout   (VkPushConstantRange *pcRanges, uint32_t nPcRanges, VkDescriptorSetLayout *dsLayouts, uint32_t nDsLayouts);

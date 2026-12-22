@@ -1,10 +1,8 @@
 #include "Buffers.h"
 
 #include <string.h>
-#include <stdlib.h>
-#include <stdio.h>
 
-#include <Core/DescriptorSet.hpp>
+#include <Core/DescriptorSet.h>
 
 void ceVertexBufferDestroy(CeVertexBuffer *self) {
     if (self->buf) {
@@ -46,25 +44,25 @@ void ceUniformBufferUploadData(CeUniformBuffer *self, void *data, uint32_t n) {
 }
 
 void ceUniformBufferUpdateDescriptorSet(CeUniformBuffer *self, void *descriptorSetVoid, uint32_t binding) {
-    DescriptorSet_t descriptorSet = *(DescriptorSet_t *)descriptorSetVoid;
+    CeDescriptorSet descriptorSet = *(CeDescriptorSet *)descriptorSetVoid;
 
     VkDescriptorBufferInfo bufferInfo = {
-        .buffer = buffer,
+        .buffer = self->buf,
         .offset = 0,
         .range = VK_WHOLE_SIZE
     };
     VkWriteDescriptorSet writeDescriptor = {
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .dstSet = descriptorSet.set,
-        .dstBinding = bindingPoint,
+        .dstBinding = binding,
         .dstArrayElement = 0,
         .descriptorCount = 1,
         .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
         .pBufferInfo = &bufferInfo
     };
-    vkUpdateDescriptorSets(VulkanCore::Device, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
+    vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
 }
 
-void UniformBuffer_t::Destroy() {
-    vmaDestroyBuffer(VulkanCore::Allocator, buffer, allocation);
+void ceUniformBufferDestroy(CeUniformBuffer *self) {
+    vmaDestroyBuffer(ceCoreAllocator, self->buf, self->alloc);
 }

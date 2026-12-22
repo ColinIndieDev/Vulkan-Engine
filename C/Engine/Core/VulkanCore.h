@@ -40,33 +40,30 @@ typedef struct {
 } CeFrameResources;
 #define CE_FRAME_RESOURCES_INITIALIZER {VK_NULL_HANDLE, VK_NULL_HANDLE, VK_NULL_HANDLE}
 
-VkInstance          ceCoreInstance              = VK_NULL_HANDLE;
-VkSurfaceKHR        ceCoreSurface               = VK_NULL_HANDLE;
-VkCommandPool       ceCoreCmdPool               = VK_NULL_HANDLE;
-VkPhysicalDevice    ceCorePhysicalDevice        = VK_NULL_HANDLE;
-VkDevice            ceCoreDevice                = VK_NULL_HANDLE;
-VkQueue             ceCoreGfxQueue              = VK_NULL_HANDLE;
-VmaAllocator        ceCoreAllocator             = VK_NULL_HANDLE;
-VkSemaphore        *ceCoreRenderCompleteSems    = VK_NULL_HANDLE;
-VkPipelineLayout    ceCorePipelineLayout        = VK_NULL_HANDLE;
-VkSemaphore         ceCoreTimelineSem           = VK_NULL_HANDLE;
-VkFence             ceCoreFinishedFence         = VK_NULL_HANDLE;
+extern VkInstance          ceCoreInstance;
+extern VkSurfaceKHR        ceCoreSurface;
+extern VkCommandPool       ceCoreCmdPool;
+extern VkPhysicalDevice    ceCorePhysicalDevice;
+extern VkDevice            ceCoreDevice;
+extern VkQueue             ceCoreGfxQueue;
+extern VmaAllocator        ceCoreAllocator;
+extern VkSemaphore        *ceCoreRenderCompleteSems;
+extern VkPipelineLayout    ceCorePipelineLayout;
+extern VkSemaphore         ceCoreTimelineSem;
+extern VkFence             ceCoreFinishedFence;
 
-CeFrameResources    ceCoreFrameResources[MAX_FRAMES_IN_FLIGHT] = {
-    CE_FRAME_RESOURCES_INITIALIZER,
-    CE_FRAME_RESOURCES_INITIALIZER
-};
-CeFrameResources   *ceCoreCurFrameResource = NULL;
+extern CeFrameResources    ceCoreFrameResources[MAX_FRAMES_IN_FLIGHT];
+extern CeFrameResources   *ceCoreCurFrameResource;
 
-uint64_t ceCoreCurFrameIdx          = 0;
-uint64_t ceCoreTimelineVal          = 0;
-uint64_t ceCoreFrameCounter         = 0;
-uint32_t ceCoreGfxQueueFamilyIdx    = UINT32_MAX;
-uint32_t ceCoreImgCount             = 0;
-uint32_t ceCoreCurImgIdx            = 0;
+extern uint64_t ceCoreCurFrameIdx;
+extern uint64_t ceCoreTimelineVal;
+extern uint64_t ceCoreFrameCounter;
+extern uint32_t ceCoreGfxQueueFamilyIdx;
+extern uint32_t ceCoreImgCount;
+extern uint32_t ceCoreCurImgIdx;
 
-CeSwapchain      ceCoreSwapchain        = CE_SWAPCHAIN_INITIALIZER;
-CeSwapchainDepth ceCoreSwapchainDepth   = CE_SWAPCHAIN_DEPTH_INITIALIZER;
+extern CeSwapchain      ceCoreSwapchain;
+extern CeSwapchainDepth ceCoreSwapchainDepth;
 
 void ceCoreCreateInstance       (uint32_t vkVersion);
 void ceCoreCreateSurface        (GLFWwindow *window);

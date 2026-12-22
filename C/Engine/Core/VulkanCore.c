@@ -10,6 +10,34 @@
 
 #include "Window.h"
 
+VkInstance          ceCoreInstance              = VK_NULL_HANDLE;
+VkSurfaceKHR        ceCoreSurface               = VK_NULL_HANDLE;
+VkCommandPool       ceCoreCmdPool               = VK_NULL_HANDLE;
+VkPhysicalDevice    ceCorePhysicalDevice        = VK_NULL_HANDLE;
+VkDevice            ceCoreDevice                = VK_NULL_HANDLE;
+VkQueue             ceCoreGfxQueue              = VK_NULL_HANDLE;
+VmaAllocator        ceCoreAllocator             = VK_NULL_HANDLE;
+VkSemaphore        *ceCoreRenderCompleteSems    = VK_NULL_HANDLE;
+VkPipelineLayout    ceCorePipelineLayout        = VK_NULL_HANDLE;
+VkSemaphore         ceCoreTimelineSem           = VK_NULL_HANDLE;
+VkFence             ceCoreFinishedFence         = VK_NULL_HANDLE;
+
+CeFrameResources    ceCoreFrameResources[MAX_FRAMES_IN_FLIGHT] = {
+    CE_FRAME_RESOURCES_INITIALIZER,
+    CE_FRAME_RESOURCES_INITIALIZER
+};
+CeFrameResources   *ceCoreCurFrameResource = NULL;
+
+uint64_t ceCoreCurFrameIdx          = 0;
+uint64_t ceCoreTimelineVal          = 0;
+uint64_t ceCoreFrameCounter         = 0;
+uint32_t ceCoreGfxQueueFamilyIdx    = UINT32_MAX;
+uint32_t ceCoreImgCount             = 0;
+uint32_t ceCoreCurImgIdx            = 0;
+
+CeSwapchain      ceCoreSwapchain        = CE_SWAPCHAIN_INITIALIZER;
+CeSwapchainDepth ceCoreSwapchainDepth   = CE_SWAPCHAIN_DEPTH_INITIALIZER;
+
 void ceCoreCreateInstance(uint32_t vkVersion) {
     VULKAN_CHECK_RESULT(volkInitialize(), "Failed to init Volk"); 
 
