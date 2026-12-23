@@ -5,6 +5,9 @@
 #include <stdio.h>
 #include <stdbool.h>
 
+#define CE_WINDOW_VSYNC_ON true
+#define CE_WINDOW_VSYNC_OFF false
+
 extern const char *ceWindowTitle;
 extern uint32_t    ceWindowWidth;
 extern uint32_t    ceWindowHeight;

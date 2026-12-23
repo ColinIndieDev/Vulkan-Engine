@@ -6,11 +6,6 @@ layout (location = 1) in float inTime;
 
 layout (set = 0, binding = 0) uniform samplerCube uSkybox;
 
-// from texture srgb to swapchain image unorm
-vec3 toSrgb(vec3 c) {
-    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
-}
-
 void main() {
     float c = cos(inTime * 0.005);
     float s = sin(inTime * 0.005);
@@ -19,6 +14,5 @@ void main() {
         inUv.y,
         inUv.x * s + inUv.z * c
     );
-    vec4 sampledColor = texture(uSkybox, dir);
-    outColor = vec4(toSrgb(vec3(sampledColor)), sampledColor.a);
+    outColor = texture(uSkybox, dir);
 }

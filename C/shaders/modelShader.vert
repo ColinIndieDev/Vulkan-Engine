@@ -5,6 +5,8 @@
 
 layout (location = 0) out vec2 outUv;
 layout (location = 1) out flat uint outSamplerIdx;
+layout (location = 2) out vec3 outFragPos;
+layout (location = 3) out vec3 outNormal;
 
 struct Vertex {
     vec3 pos;
@@ -40,4 +42,6 @@ void main() {
     gl_Position = pc.projection * pc.view * vec4(vertex.pos, 1.0);
     outUv = vertex.uv;
     outSamplerIdx = pc.instanceBuffer.instances[gl_InstanceIndex].samplerIdx;
+    outFragPos = vertex.pos;
+    outNormal = vertex.normal;
 }
