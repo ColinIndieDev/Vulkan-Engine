@@ -2,7 +2,6 @@
 
 #include <GLFW/glfw3.h>
 
-#include <stdio.h>
 #include <stdbool.h>
 
 #define CE_WINDOW_VSYNC_ON true

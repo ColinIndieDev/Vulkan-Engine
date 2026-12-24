@@ -24,13 +24,13 @@ void ceDescriptorSetDestroy(CeDescriptorSet *self) {
     vkFreeDescriptorSets(ceCoreDevice, ceDescriptorPool, 1, &self->set);
 }
 
-VkDescriptorSetLayout ceDescriptorSetCreateSamplerLayout(uint32_t nDescriptors, uint32_t nBindings, bool lastVariadic) {
+VkDescriptorSetLayout ceDescriptorSetCreateSamplerLayout(uint32_t *descriptorsPerBinding, uint32_t nBindings, bool lastVariadic) {
     VkDescriptorSetLayoutBinding bindings[nBindings];
     for (int i = 0; i < nBindings; ++i) {
         bindings[i] = (VkDescriptorSetLayoutBinding) {
             .binding            = (uint32_t)i,
             .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .descriptorCount    = nDescriptors,
+            .descriptorCount    = descriptorsPerBinding[i],
             .stageFlags         = VK_SHADER_STAGE_FRAGMENT_BIT,
             .pImmutableSamplers = VK_NULL_HANDLE
         };

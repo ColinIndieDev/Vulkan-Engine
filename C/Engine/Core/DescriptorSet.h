@@ -20,7 +20,7 @@ void ceDescriptorSetDestroy (CeDescriptorSet *self);
 // It is also used for a descriptor in order to allocate a descriptor set.
 // Note when using variadic descriptors, the descriptorCount must be greater than the actual allocated size of the variadic.
 // The last binding point is used as a variadic descriptor for descriptor indexing of lastVariadic is enabled (default: false)
-VkDescriptorSetLayout ceDescriptorSetCreateSamplerLayout(uint32_t nDescriptors, uint32_t nBindings, bool lastVariadic);
+VkDescriptorSetLayout ceDescriptorSetCreateSamplerLayout(uint32_t *descriptorsPerBinding, uint32_t nBindings, bool lastVariadic);
 VkDescriptorSetLayout ceDescriptorSetCreateUBOLayout    (uint32_t nDescriptors, uint32_t nBindings, VkShaderStageFlags flags);
 
 // Bind all descriptor sets

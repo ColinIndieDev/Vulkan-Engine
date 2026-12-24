@@ -1,6 +1,7 @@
 #include "Window.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 
 const char *ceWindowTitle   = "Empty";
 uint32_t    ceWindowWidth   = 0;

@@ -1,6 +1,7 @@
 #include "VulkanCore.h"
 
 #include <stdlib.h>
+#include <stdio.h>
 
 #define VOLK_IMPLEMENTATION
 #include <volk.h>

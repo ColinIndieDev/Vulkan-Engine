@@ -1,3 +1,4 @@
+#include "Effects/Shadow.h"
 #define CGLM_FORCE_DEPTH_ZERO_TO_ONE
 #include <cglm/struct.h>
 #include <cglm/struct/clipspace/persp_rh_zo.h>
@@ -24,10 +25,19 @@ typedef struct {
     alignas(16) vec3s specular;
 } DirectionalLight;
 
+typedef struct __attribute__((aligned(16))) { 
+    float v; 
+} AlignedFloat;
+
 typedef struct {
     DirectionalLight dirLight;
     alignas(16) vec3s viewPos;
     alignas(4) float specularStrength;
+
+    alignas(16) mat4s view;
+    AlignedFloat cascadePlaneDistances[16];
+    alignas(4) float farPlane;
+    alignas(4) int nCascades;
 } ModelUBO;
 
 mat4s perspective;
@@ -37,13 +47,16 @@ CeShader cubemapShader;
 CeShader sunShader;
 CeShader modelShader;
 CeShader hdrShader;
+CeShader depthmapShader;
 // Samplers DS:
 // Binding 0 -> sampler2DCube (skybox)
 // Binding 1 -> sampler (hdr attachment)
-// Binding 2.. -> sampler2D[] (model)
+// Binding 2 -> sampler2DArray (depthmap)
+// Binding 3.. -> sampler2D[] (model)
 //
 // UBO DS:
 // Binding 0 -> modelShader.frag UBO
+// Binding 1 -> modelShader.frag, depthmapShader.geom UBO (ls matrices)
 VkDescriptorSetLayout samplersDsl, ubosDsl;
 CeDescriptorSet samplersDs = CE_DESCRIPTOR_SET_INITIALIZER, ubosDs = CE_DESCRIPTOR_SET_INITIALIZER;
 CeUniformBuffer modelUBO = CE_UNIFORM_BUFFER_INITIALIZER;
@@ -55,11 +68,14 @@ vec3s lightDirection = (vec3s){
     .y = -0.3f, 
     .z = -0.5f
 };
+float shadowCascadeLevels[4] = {
+    CAMERA_FAR / 100.0f, CAMERA_FAR / 70.0f, CAMERA_FAR / 50.0f, CAMERA_FAR / 25.0f
+};
 
 void onResize(uint32_t width, uint32_t height) {
     ceReqSwapchainRecreate = true;
 
-    perspective = glms_perspective_rh_zo(camera.fov, (float)width / height, CAMERA_NEAR, CAMERA_FAR);
+    perspective = glms_perspective_rh_zo(glm_rad(camera.fov), (float)width / height, CAMERA_NEAR, CAMERA_FAR);
     perspective.raw[1][1] *= -1.0f;
 
     ceTextureDestroy(&hdrColorAttachment);
@@ -128,15 +144,15 @@ void InitEngine() {
         .size = FRAGMENT_SHADER_PC_SIZE
     };
 
-    samplersDsl = ceDescriptorSetCreateSamplerLayout(32, 3, true);
-    ubosDsl = ceDescriptorSetCreateUBOLayout(1, 1, VK_SHADER_STAGE_FRAGMENT_BIT);
+    samplersDsl = ceDescriptorSetCreateSamplerLayout((uint32_t[4]){1, 1, 1, 30}, 4, true);
+    ubosDsl = ceDescriptorSetCreateUBOLayout(1, 2, VK_SHADER_STAGE_FRAGMENT_BIT | VK_SHADER_STAGE_GEOMETRY_BIT);
 
     VkDescriptorSetLayout sls[SLS_SIZE] = {
         samplersDsl, ubosDsl
     };
 
     ceInitPipelineLayout(pcRanges, 2, sls, SLS_SIZE);
-    ceCreateDescriptorPool(100, 1, 2);
+    ceCreateDescriptorPool(100, 2, 2);
 
     ceDescriptorSetInit(&samplersDs, &samplersDsl, 30);
     ceDescriptorSetInit(&ubosDs, &ubosDsl, 0);
@@ -164,11 +180,14 @@ void Cleanup() {
 }
 
 #define SHADER_PATH(s) "shaders/" #s ".vert", "shaders/" #s ".frag"
+#define SHADER_GEOM_PATH(s) "shaders/" #s ".vert", "shaders/" #s ".frag", "shaders/" #s ".geom"
 void InitShaders(VkPushConstantRange *pcRanges, uint32_t nPcRanges, VkDescriptorSetLayout *sls) {
-    ceShaderCreate(&cubemapShader,  SHADER_PATH(cubemapShader), pcRanges, 2, sls, SLS_SIZE);
-    ceShaderCreate(&sunShader,      SHADER_PATH(sunShader),     pcRanges, 2, sls, SLS_SIZE);
-    ceShaderCreate(&modelShader,    SHADER_PATH(modelShader),   pcRanges, 2, sls, SLS_SIZE);
-    ceShaderCreate(&hdrShader,      SHADER_PATH(hdrShader),     pcRanges, 2, sls, SLS_SIZE);
+    ceShaderCreate(&cubemapShader,  SHADER_PATH(cubemapShader),     pcRanges, 2, sls, SLS_SIZE);
+    ceShaderCreate(&sunShader,      SHADER_PATH(sunShader),         pcRanges, 2, sls, SLS_SIZE);
+    ceShaderCreate(&modelShader,    SHADER_PATH(modelShader),       pcRanges, 2, sls, SLS_SIZE);
+    ceShaderCreate(&hdrShader,      SHADER_PATH(hdrShader),         pcRanges, 2, sls, SLS_SIZE);
+
+    ceShaderCreateGeom(&depthmapShader, SHADER_GEOM_PATH(depthmapShader), pcRanges, 2, sls, SLS_SIZE);
 }
 
 void HandleInputs() {
@@ -198,6 +217,25 @@ void HandleInputs() {
     }
 }
 
+void DethmapRender() {
+    ceTransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
+                       VK_IMAGE_ASPECT_DEPTH_BIT, ceShadowDepthMaps.img);
+    ceBeginRenderingCustom(NULL, &ceShadowDepthMaps, (vec4s){0, 0, 0, 1});
+
+    ceShadowUploadLSMatrices(shadowCascadeLevels, 4, perspective, ceCameraGetViewMat(&camera), glms_normalize(glms_vec3_scale(lightDirection, -1)), 
+                             CAMERA_NEAR, CAMERA_FAR, (float)ceWindowWidth / ceWindowHeight, camera.fov);
+
+    ceShaderBind(&depthmapShader);
+    ceCullMode(VK_CULL_MODE_NONE);
+
+    ceModelUpdateInstanceBuffers(&model, NULL, 0);
+    ceModelDraw(&model, &depthmapShader, perspective, ceCameraGetViewMat(&camera), VERTEX_SHADER_PC_SIZE);
+
+    ceEndRenderingCustom();
+    ceTransitionLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                       VK_IMAGE_ASPECT_DEPTH_BIT, ceShadowDepthMaps.img);
+}
+
 void OffRender() {
     ceTransitionLayout(VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                        VK_IMAGE_ASPECT_COLOR_BIT, hdrColorAttachment.img);
@@ -214,13 +252,19 @@ void OffRender() {
                 .specular = {0.8f, 0.8f, 0.8f},
             },
             .viewPos = camera.pos,
-            .specularStrength = 128.0f
+            .specularStrength = 128.0f,
+
+            .view = ceCameraGetViewMat(&camera),
+            .farPlane = CAMERA_FAR,
+            .nCascades = 4
         };
+        for (int i = 0; i < 4; ++i) {
+            data.cascadePlaneDistances[i].v = shadowCascadeLevels[i];
+        }
         ceUniformBufferUploadData(&modelUBO, &data, sizeof(ModelUBO));
     }
 
     ceShaderBind(&modelShader);
-    ceModelUpdateInstanceBuffers(&model, NULL, 0);
     ceModelDraw(&model, &modelShader, perspective, ceCameraGetViewMat(&camera), VERTEX_SHADER_PC_SIZE);
 
     ceSkyboxDraw(&skybox, &cubemapShader, &camera, perspective, VERTEX_SHADER_PC_SIZE);
@@ -268,7 +312,9 @@ int main(void) {
     ceSkyboxUpdateDescriptorSet(&skybox, &samplersDs, 0);
 
     ceModelCreate(&model, "assets/Sponza/Sponza.gltf");
-    ceModelUpdateDescriptorSet(&model, &samplersDs, 2);
+    ceModelUpdateDescriptorSet(&model, &samplersDs, 3);
+
+    ceShadowInit(4096, 4 + 1, &ubosDs, 1, &samplersDs, 2);
 
     while (!ceWindowShouldClose()) {
         ceWindowUpdate();
@@ -282,6 +328,7 @@ int main(void) {
 
         ceDescriptorSetBind((CeDescriptorSet[2]){samplersDs, ubosDs}, 2);
 
+        DethmapRender();
         OffRender();
         HDRRender();
 

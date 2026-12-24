@@ -13,9 +13,9 @@ CeShaderMod ceShaderModCreate(const char *path, VkShaderStageFlagBits stage, sha
                               VkPushConstantRange *pcRanges, uint32_t nPcRanges, VkDescriptorSetLayout *layouts, uint32_t nLayouts, bool useGeom);
 
 typedef struct {
-    CeShaderMod vertexShader;
-    CeShaderMod fragmentShader;
-    CeShaderMod geometryShader;
+    CeShaderMod         vertexShader;
+    CeShaderMod         fragmentShader;
+    CeShaderMod         geometryShader;
     VkPushConstantRange pushConstantRange;
 } CeShader;
 

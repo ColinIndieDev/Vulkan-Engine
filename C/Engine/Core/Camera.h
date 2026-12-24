@@ -19,5 +19,5 @@ typedef struct {
 } CeCamera;
 #define CE_CAMERA_INITIALIZER {{0, 0, 0}, {0, 0, 1}, {0, 1, 0}, -90.0f, 0.0f, 0.0f, 0.0f, 45.0f, 0.1f, true}
 
-void ceCameraCreate     (CeCamera *self, vec3s pos, float fov, float sensitivity);
-mat4s ceCameraGetViewMat(CeCamera *self);
+void    ceCameraCreate      (CeCamera *self, vec3s pos, float fov, float sensitivity);
+mat4s   ceCameraGetViewMat  (CeCamera *self);

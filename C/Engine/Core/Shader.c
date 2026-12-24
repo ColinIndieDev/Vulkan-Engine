@@ -103,7 +103,7 @@ void ceShaderCreateGeom(CeShader *self, const char *vertexPath, const char *frag
                                            pcRanges, nPcRanges, layouts, nLayouts, true);
     self->fragmentShader = ceShaderModCreate(fragmentPath, VK_SHADER_STAGE_FRAGMENT_BIT, shaderc_fragment_shader, 
                                              pcRanges, nPcRanges, layouts, nLayouts, true);
-    self->geometryShader = ceShaderModCreate(fragmentPath, VK_SHADER_STAGE_GEOMETRY_BIT, shaderc_geometry_shader, 
+    self->geometryShader = ceShaderModCreate(geometryPath, VK_SHADER_STAGE_GEOMETRY_BIT, shaderc_geometry_shader, 
                                              pcRanges, nPcRanges, layouts, nLayouts, true);
 }
 

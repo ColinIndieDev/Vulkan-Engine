@@ -80,6 +80,7 @@ add_executable(${CMAKE_PROJECT_NAME}
     Engine/Core/VulkanCore.c
     Engine/Core/VulkanEngine.c
     Engine/Core/Window.c
+    Engine/Effects/Shadow.c
     Engine/Environment/Skybox.c
     Engine/Environment/Sun.c
     Engine/Objects/Model.c

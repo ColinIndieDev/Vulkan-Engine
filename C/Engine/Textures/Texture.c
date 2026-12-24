@@ -173,18 +173,16 @@ void ceTextureUpdateDescriptorSet(CeTexture *self, CeDescriptorSet *set, uint32_
         .imageView      = self->view,
         .imageLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
     };
-    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        VkWriteDescriptorSet writeDescriptor = {
-            .sType              = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet             = set->set,
-            .dstBinding         = binding,
-            .dstArrayElement    = 0,
-            .descriptorCount    = 1,
-            .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .pImageInfo         = &imageInfo
-        };
-        vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
-    }
+    VkWriteDescriptorSet writeDescriptor = {
+        .sType              = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet             = set->set,
+        .dstBinding         = binding,
+        .dstArrayElement    = 0,
+        .descriptorCount    = 1,
+        .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo         = &imageInfo
+    };
+    vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
 }
 
 void ceTextureUpdateDescriptorSetDescriptorArray(CeTexture *textures, uint32_t nTextures, CeDescriptorSet *set, uint32_t binding) {
@@ -196,18 +194,16 @@ void ceTextureUpdateDescriptorSetDescriptorArray(CeTexture *textures, uint32_t n
             .imageLayout    = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
         };
     }
-    for (int i = 0; i < MAX_FRAMES_IN_FLIGHT; ++i) {
-        VkWriteDescriptorSet writeDescriptor = {
-            .sType              = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-            .dstSet             = set->set,
-            .dstBinding         = binding,
-            .dstArrayElement    = 0,
-            .descriptorCount    = nTextures,
-            .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-            .pImageInfo         = imageInfos
-        };
-        vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
-    }
+    VkWriteDescriptorSet writeDescriptor = {
+        .sType              = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+        .dstSet             = set->set,
+        .dstBinding         = binding,
+        .dstArrayElement    = 0,
+        .descriptorCount    = nTextures,
+        .descriptorType     = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+        .pImageInfo         = imageInfos
+    };
+    vkUpdateDescriptorSets(ceCoreDevice, 1, &writeDescriptor, 0, VK_NULL_HANDLE);
 }
 #pragma endregion
 

@@ -39,8 +39,8 @@ typedef struct {
 } CeUniformBuffer;
 #define CE_UNIFORM_BUFFER_INITIALIZER {VK_NULL_HANDLE, VK_NULL_HANDLE}
 
-void ceUniformBufferInit(CeUniformBuffer *self, uint32_t size);
+void ceUniformBufferInit                (CeUniformBuffer *self, uint32_t size);
 // For compatibility, this is a generic pointer but it will be treated as CeDescriptorSet
-void ceUniformBufferUpdateDescriptorSet(CeUniformBuffer *self, void *descriptorSet, uint32_t binding);
-void ceUniformBufferUploadData(CeUniformBuffer *self, void *data, uint32_t n);
-void ceUniformBufferDestroy(CeUniformBuffer *self);
+void ceUniformBufferUpdateDescriptorSet (CeUniformBuffer *self, void *descriptorSet, uint32_t binding);
+void ceUniformBufferUploadData          (CeUniformBuffer *self, void *data, uint32_t n);
+void ceUniformBufferDestroy             (CeUniformBuffer *self);
